@@ -4,7 +4,7 @@ An unofficial FreeBSD 15 amd64 package of [Aeri](https://github.com/grapedjuice/
 
 ## Install
 
-As root, with a downloaded package:
+As root, with a package from the [releases](../../../releases):
 
 ```sh
 pkg install ./aeri-0.5.1_2.pkg
@@ -27,10 +27,10 @@ The source is taken from Aeri itself, so the copy of it in this repository does 
 
 | Trigger | Result |
 |---|---|
-| A change in `freebsd/`, or **Run workflow** in the Actions tab | A package under the run's artifacts, kept for 14 days |
+| A change in `freebsd/`, or **Run workflow** in the Actions tab | A package under the run's artifacts, kept for 14 days, and a release if that package version has none |
 | Every day | A build and a release when Aeri has a new stable version |
 
-Releases are published only while the repository variable `PUBLISH_RELEASES` is `true`. Without it, the daily check does nothing.
+Releases are published only while `PUBLISH_RELEASES` in the workflow is `"true"`, and never twice for the same package version. With any other value, the daily check does nothing.
 
 ## When a build fails
 

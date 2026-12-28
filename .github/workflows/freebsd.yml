@@ -3,8 +3,8 @@ name: FreeBSD package
 # Builds Aeri's newest stable release as a FreeBSD 15 amd64 package, cross-compiled on Linux.
 #
 # On a push that changes freebsd/ or by hand, the package is a workflow artifact. Once a day,
-# Aeri is checked for a new stable release. Releases are published only while the repository
-# variable PUBLISH_RELEASES is "true"; without it the daily check does nothing.
+# Aeri is checked for a new stable release. Releases are published only while PUBLISH_RELEASES
+# below is "true"; otherwise the daily check does nothing.
 on:
   push:
     branches: [main]
@@ -21,6 +21,9 @@ on:
 # Only the job that publishes may write, and it runs no code of Aeri's.
 permissions:
   contents: read
+
+env:
+  PUBLISH_RELEASES: "true"
 
 concurrency:
   group: freebsd-${{ github.ref }}
@@ -50,11 +53,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.v.outputs.tag }}
-          ENABLED: ${{ vars.PUBLISH_RELEASES }}
         run: |
           released=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "any(.[]; .tag_name == \"$TAG\")")
           publish=false; build=true
-          if [ "$ENABLED" = true ] && [ "$released" = false ] && [ "$GITHUB_REF" = refs/heads/main ]; then publish=true; fi
+          if [ "$PUBLISH_RELEASES" = true ] && [ "$released" = false ] && [ "$GITHUB_REF" = refs/heads/main ]; then publish=true; fi
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then build=$publish; fi
           echo "released=$released build=$build publish=$publish"
           { echo "build=$build"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
