@@ -1,0 +1,348 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 53fb2be..0425bef 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -554,6 +554,26 @@ version = "0.23.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+ 
++[[package]]
++name = "bindgen"
++version = "0.72.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "993776b509cfb49c750f11b8f07a46fa23e0a1386ffc01fb1e7d343efc387895"
++dependencies = [
++ "bitflags 2.13.2",
++ "cexpr",
++ "clang-sys",
++ "itertools 0.13.0",
++ "log",
++ "prettyplease",
++ "proc-macro2",
++ "quote",
++ "regex",
++ "rustc-hash 2.1.3",
++ "shlex 1.3.0",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "bit-set"
+ version = "0.8.0"
+@@ -833,7 +853,7 @@ dependencies = [
+  "find-msvc-tools",
+  "jobserver",
+  "libc",
+- "shlex",
++ "shlex 2.0.1",
+ ]
+ 
+ [[package]]
+@@ -842,6 +862,15 @@ version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "6d43a04d8753f35258c91f8ec639f792891f748a1edbd759cf1dcea3382ad83c"
+ 
++[[package]]
++name = "cexpr"
++version = "0.6.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6fac387a98bb7c37292057cffc56d62ecb629900026402633ae9160df93a8766"
++dependencies = [
++ "nom 7.1.3",
++]
++
+ [[package]]
+ name = "cfg-expr"
+ version = "0.15.8"
+@@ -919,6 +948,17 @@ dependencies = [
+  "zeroize",
+ ]
+ 
++[[package]]
++name = "clang-sys"
++version = "1.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "157a8ba7b480713b56f4c09fd13fc3e0a22a5dfab8097ba61cbc5feef950788a"
++dependencies = [
++ "glob",
++ "libc",
++ "libloading 0.8.9",
++]
++
+ [[package]]
+ name = "clipboard-win"
+ version = "5.4.1"
+@@ -1027,6 +1067,15 @@ dependencies = [
+  "rustversion",
+ ]
+ 
++[[package]]
++name = "convert_case"
++version = "0.12.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1af709f1f33454bf52eadfc8c78b3b9ef9cb26fb54d16dc9cd9a7299f899fd1b"
++dependencies = [
++ "unicode-segmentation",
++]
++
+ [[package]]
+ name = "cookie"
+ version = "0.18.3"
+@@ -1156,6 +1205,7 @@ dependencies = [
+  "block2 0.6.2",
+  "coreaudio-rs",
+  "dasp_sample",
++ "futures",
+  "jni 0.22.4",
+  "js-sys",
+  "libc",
+@@ -1171,6 +1221,8 @@ dependencies = [
+  "objc2-core-audio-types",
+  "objc2-core-foundation",
+  "objc2-foundation 0.3.2",
++ "portable-atomic",
++ "pulseaudio",
+  "web-sys",
+  "windows 0.62.2",
+  "windows-core 0.62.2",
+@@ -1641,8 +1693,6 @@ dependencies = [
+ [[package]]
+ name = "eframe"
+ version = "0.37.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9c5642501a65ca657d05f00c643a5c14ff2346cb3818032bfe23d58e1f8e5f84"
+ dependencies = [
+  "ahash",
+  "bytemuck",
+@@ -1689,7 +1739,7 @@ dependencies = [
+  "bitflags 2.13.2",
+  "emath",
+  "epaint",
+- "itertools",
++ "itertools 0.15.0",
+  "log",
+  "nohash-hasher",
+  "profiling",
+@@ -1723,8 +1773,6 @@ dependencies = [
+ [[package]]
+ name = "egui-winit"
+ version = "0.37.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e4e449f4c4a2a60c7ccb4ba7fa4078417bfe1f9ddc03b5e05ce75748e33a70de"
+ dependencies = [
+  "accesskit_winit",
+  "arboard",
+@@ -1756,7 +1804,7 @@ dependencies = [
+  "egui",
+  "enum-map",
+  "image",
+- "itertools",
++ "itertools 0.15.0",
+  "log",
+  "profiling",
+ ]
+@@ -1855,6 +1903,17 @@ dependencies = [
+  "syn 3.0.6",
+ ]
+ 
++[[package]]
++name = "enum-primitive-derive"
++version = "0.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ba7795da175654fe16979af73f81f26a8ea27638d8d9823d317016888a63dc4c"
++dependencies = [
++ "num-traits",
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "enumflags2"
+ version = "0.7.12"
+@@ -2266,6 +2325,21 @@ version = "0.3.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "431a4c31778fde52b4400de34975f219eeca55cc829a9de157cd743a5b230ecb"
+ 
++[[package]]
++name = "futures"
++version = "0.3.34"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
++dependencies = [
++ "futures-channel",
++ "futures-core",
++ "futures-executor",
++ "futures-io",
++ "futures-sink",
++ "futures-task",
++ "futures-util",
++]
++
+ [[package]]
+ name = "futures-channel"
+ version = "0.3.34"
+@@ -2273,6 +2347,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
+ dependencies = [
+  "futures-core",
++ "futures-sink",
+ ]
+ 
+ [[package]]
+@@ -2340,10 +2415,13 @@ version = "0.3.34"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
+ dependencies = [
++ "futures-channel",
+  "futures-core",
++ "futures-io",
+  "futures-macro",
+  "futures-sink",
+  "futures-task",
++ "memchr",
+  "pin-project-lite",
+  "slab",
+ ]
+@@ -3226,6 +3304,15 @@ version = "2.12.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
+ 
++[[package]]
++name = "itertools"
++version = "0.13.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "413ee7dfc52ee1a4949ceeb7dbc8a33f2d6c088194d9f922fb8318faf1f01186"
++dependencies = [
++ "either",
++]
++
+ [[package]]
+ name = "itertools"
+ version = "0.15.0"
+@@ -3853,6 +3940,12 @@ dependencies = [
+  "autocfg",
+ ]
+ 
++[[package]]
++name = "minimal-lexical"
++version = "0.2.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
++
+ [[package]]
+ name = "miniz_oxide"
+ version = "0.8.9"
+@@ -4105,6 +4198,16 @@ version = "0.2.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "2bf50223579dc7cdcfb3bfcacf7069ff68243f8c363f62ffa99cf000a6b9c451"
+ 
++[[package]]
++name = "nom"
++version = "7.1.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a"
++dependencies = [
++ "memchr",
++ "minimal-lexical",
++]
++
+ [[package]]
+ name = "nom"
+ version = "8.0.0"
+@@ -5242,6 +5345,16 @@ version = "0.3.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
+ 
++[[package]]
++name = "prettyplease"
++version = "0.2.37"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "479ca8adacdd7ce8f1fb39ce9ecccbfe93a3f1344b3d0d97f20bc0196208f62b"
++dependencies = [
++ "proc-macro2",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "primal-check"
+ version = "0.3.4"
+@@ -5345,6 +5458,20 @@ dependencies = [
+  "syn 3.0.6",
+ ]
+ 
++[[package]]
++name = "pulseaudio"
++version = "0.3.2"
++dependencies = [
++ "bitflags 2.13.2",
++ "byteorder",
++ "enum-primitive-derive",
++ "futures",
++ "log",
++ "mio",
++ "num-traits",
++ "thiserror 1.0.69",
++]
++
+ [[package]]
+ name = "pxfm"
+ version = "0.1.30"
+@@ -5742,6 +5869,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7a4dcc7db1e888829a16605ecec1c3a9a77aced8f768f2edd8206aabfeeef5eb"
+ dependencies = [
+  "rquickjs-core",
++ "rquickjs-macro",
+ ]
+ 
+ [[package]]
+@@ -5755,12 +5883,28 @@ dependencies = [
+  "rquickjs-sys",
+ ]
+ 
++[[package]]
++name = "rquickjs-macro"
++version = "0.15.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "81590547a29773caee283d5c11185a51d3f3e7b99a311276ec57ffdd15c18e14"
++dependencies = [
++ "convert_case",
++ "indexmap",
++ "proc-macro-crate 3.5.0",
++ "proc-macro2",
++ "quote",
++ "rquickjs-core",
++ "syn 3.0.6",
++]
++
+ [[package]]
+ name = "rquickjs-sys"
+ version = "0.15.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "a0204d8d85764c3e52c58764a91cfcd962d4f3eeb7cba6f37f570e86d4c3a940"
+ dependencies = [
++ "bindgen",
+  "cc",
+ ]
+ 
+@@ -6157,6 +6301,12 @@ dependencies = [
+  "digest 0.10.7",
+ ]
+ 
++[[package]]
++name = "shlex"
++version = "1.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
++
+ [[package]]
+ name = "shlex"
+ version = "2.0.1"
+@@ -7178,7 +7328,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "b8765b90061cba6c22b5831f675da109ae5561588290f9fa2317adab2714d5a6"
+ dependencies = [
+  "memchr",
+- "nom",
++ "nom 8.0.0",
+  "petgraph",
+ ]
+ 

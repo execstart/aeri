@@ -1,0 +1,1152 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 4979746..83fa85f 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -111,7 +111,7 @@ windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation", "UI_No
+ # The audio thread at the system's audio priority, so playback doesn't break up when the CPU is busy.
+ cpal = { version = "0.18.2", features = ["realtime"] }
+ 
+-[target.'cfg(target_os = "linux")'.dependencies]
++[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+ # The Secret Service (GNOME Keyring, KWallet) for the sign-ins.
+ keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
+ # The tray icon (tray.rs), over D-Bus. On async-io, as the other users of zbus 5 here are:
+@@ -124,6 +124,14 @@ x11rb = { version = "0.13.2", default-features = false, features = ["screensaver
+ # distros don't have (#496). Nix builds set OPENSSL_NO_VENDOR to link its own.
+ openssl = { version = "0.10", features = ["vendored"] }
+ 
++[target.'cfg(target_os = "freebsd")'.dependencies]
++# No bindings for FreeBSD come with it: made while building (needs libclang).
++rquickjs = { version = "0.15.0", features = ["bindgen"] }
++# PipeWire's and PulseAudio's outputs, over PulseAudio's own protocol (no library linked):
++# FreeBSD's alsa-plugins package has no plugin for either, so ALSA only reaches the sound
++# card (OSS).
++cpal = { version = "0.18.2", features = ["pulseaudio"] }
++
+ [target.'cfg(target_os = "macos")'.dependencies]
+ # Sing through Core ML.
+ ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"] }
+@@ -135,7 +143,7 @@ objc2 = "0.6"
+ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSApplication", "NSBitmapImageRep", "NSButton", "NSControl", "NSEvent", "NSGraphics", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSTrackingArea", "NSView", "NSWindow", "NSWorkspace"] }
+ objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSAppleEventDescriptor", "NSAppleEventManager", "NSGeometry", "NSObjCRuntime", "NSProcessInfo", "NSString", "NSUserDefaults"] }
+ 
+-[target.'cfg(not(target_os = "linux"))'.dependencies]
++[target.'cfg(not(any(target_os = "linux", target_os = "freebsd")))'.dependencies]
+ # The tray icon on Windows and macOS.
+ tray-icon = "0.26.1"
+ 
+@@ -196,3 +204,9 @@ winresource = "0.1.31"
+ epaint = { path = "vendor/epaint" }
+ souvlaki = { path = "vendor/souvlaki" }
+ winit = { path = "vendor/winit" }
++# egui 0.37.0 with what it does on Linux also done on FreeBSD: a Wayland window's app id,
++# without which KWin shows its own icon, and the activation token.
++eframe = { path = "vendor/eframe" }
++egui-winit = { path = "vendor/egui-winit" }
++# Closes its connections to the sound server; see the FreeBSD port note in its reactor.rs.
++pulseaudio = { path = "vendor/pulseaudio" }
+diff --git a/src/airplay.rs b/src/airplay.rs
+index 2a743ca..b586761 100644
+--- a/src/airplay.rs
++++ b/src/airplay.rs
+@@ -252,7 +252,7 @@ impl Failure {
+             Self::NoClock => tr!("airplay-no-clock"),
+             // Below 1024, so Linux keeps them for root (or a process with
+             // CAP_NET_BIND_SERVICE). Elsewhere, something else has them.
+-            Self::ClockPorts if cfg!(target_os = "linux") => tr!("airplay-clock-ports-linux"),
++            Self::ClockPorts if cfg!(any(target_os = "linux", target_os = "freebsd")) => tr!("airplay-clock-ports-linux"),
+             Self::ClockPorts => tr!("airplay-clock-ports"),
+         }
+         .to_owned()
+diff --git a/src/appicon.rs b/src/appicon.rs
+index ed6c32a..c0ad018 100644
+--- a/src/appicon.rs
++++ b/src/appicon.rs
+@@ -86,7 +86,7 @@ impl Variant {
+     }
+ 
+     /// The 256 px entry, which is a PNG.
+-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
++    #[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+     pub fn png(&self) -> &'static [u8] {
+         self.entry(ICON_CANVAS)
+     }
+@@ -258,20 +258,20 @@ pub fn sync_shortcuts(id: &'static str, data_dir: &Path) {
+ /// ran the installer. On Linux they leave install.sh's menu entry as it was, so this brings
+ /// it up to date. On macOS nothing changes Classic's behind the app's back.
+ pub fn sync_shortcuts_at_launch(id: &'static str, data_dir: &Path) {
+-    if cfg!(any(windows, target_os = "linux")) || id != CLASSIC {
++    if cfg!(any(windows, target_os = "linux", target_os = "freebsd")) || id != CLASSIC {
+         spawn_sync(id, data_dir, true);
+     }
+ }
+ 
+-#[cfg_attr(not(any(windows, target_os = "linux")), allow(unused_variables))]
++#[cfg_attr(not(any(windows, target_os = "linux", target_os = "freebsd")), allow(unused_variables))]
+ fn spawn_sync(id: &'static str, data_dir: &Path, launch: bool) {
+     let data_dir = data_dir.to_owned();
+     std::thread::Builder::new()
+         .name("app-icon".into())
+         .spawn(move || {
+-            #[cfg(any(windows, target_os = "linux"))]
++            #[cfg(any(windows, target_os = "linux", target_os = "freebsd"))]
+             let result = shortcuts::sync(get(id), &data_dir, launch);
+-            #[cfg(not(any(windows, target_os = "linux")))]
++            #[cfg(not(any(windows, target_os = "linux", target_os = "freebsd")))]
+             let result = shortcuts::sync(get(id), &data_dir);
+             match result {
+                 Ok(0) => log::debug!("app icon {id}: shortcuts already up to date"),
+@@ -816,7 +816,7 @@ mod shortcuts {
+     }
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ mod shortcuts {
+     pub use super::desktop::sync;
+ }
+@@ -860,7 +860,7 @@ mod shortcuts {
+     }
+ }
+ 
+-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
++#[cfg(not(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos")))]
+ mod shortcuts {
+     pub fn sync(_: &super::Variant, _: &std::path::Path) -> anyhow::Result<usize> {
+         Ok(0)
+@@ -873,7 +873,7 @@ mod shortcuts {
+ /// .rpm's, the Arch package's) that goes again for Classic. Only an entry that launches
+ /// this exe. An update replaces only the binary, so what else install.sh's entry says is
+ /// brought up to date here too (`up_to_date`).
+-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
++#[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ mod desktop {
+     use std::path::{Path, PathBuf};
+ 
+diff --git a/src/audio.rs b/src/audio.rs
+index 77ac5de..91e6bd0 100644
+--- a/src/audio.rs
++++ b/src/audio.rs
+@@ -1889,9 +1889,36 @@ fn stream_ended(kind: rodio::cpal::ErrorKind) -> bool {
+     }
+ }
+ 
++/// Where the output devices come from.
++#[cfg(not(target_os = "freebsd"))]
++fn output_host() -> rodio::cpal::Host {
++    rodio::cpal::default_host()
++}
++
++/// Where the output devices come from: the sound server (PipeWire's or PulseAudio's
++/// socket), or ALSA (OSS) without one. One connection to the server is kept, as
++/// `default_changed` asks every second. It's made again once the server is gone, as after
++/// a restart. ALSA isn't kept, so a server that comes up later is found.
++#[cfg(target_os = "freebsd")]
++fn output_host() -> Arc<rodio::cpal::Host> {
++    static SERVER: std::sync::Mutex<Option<Arc<rodio::cpal::Host>>> = std::sync::Mutex::new(None);
++    let mut server = SERVER.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++    // Listing fails only when the connection is gone, not when there are no outputs.
++    if let Some(host) = server.as_ref().filter(|h| h.output_devices().is_ok()) {
++        return host.clone();
++    }
++    let host = Arc::new(rodio::cpal::default_host());
++    let is_server = !host.id().name().eq_ignore_ascii_case("alsa");
++    if is_server {
++        log::info!("audio: connected to the sound server");
++    }
++    *server = is_server.then(|| host.clone());
++    host
++}
++
+ /// The picked device if it's connected, else the system default.
+ fn target(preferred: Option<&str>) -> Option<rodio::cpal::Device> {
+-    let host = rodio::cpal::default_host();
++    let host = output_host();
+     let find = |want: &str| host.output_devices().ok().and_then(|mut all| all.find(|d| device_id(d).is_some_and(|i| i == want)));
+     if let Some(d) = preferred.and_then(find) {
+         return Some(d);
+@@ -2073,7 +2100,7 @@ pub struct OutputDevice {
+ /// The connected output devices, by the names Windows' sound settings show. `picked`, the
+ /// one picked in settings, is listed even where it'd be left out (see `offered`).
+ pub fn output_devices(picked: Option<&str>) -> Vec<OutputDevice> {
+-    let Ok(all) = rodio::cpal::default_host().output_devices() else { return Vec::new() };
++    let Ok(all) = output_host().output_devices() else { return Vec::new() };
+     let all = all
+         .filter_map(|d| {
+             let id = device_id(&d)?;
+diff --git a/src/autostart.rs b/src/autostart.rs
+index b86e6e5..f4805a2 100644
+--- a/src/autostart.rs
++++ b/src/autostart.rs
+@@ -108,7 +108,7 @@ mod imp {
+     }
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ mod imp {
+     use std::path::{Path, PathBuf};
+ 
+@@ -142,7 +142,7 @@ mod imp {
+     }
+ }
+ 
+-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
++#[cfg(not(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos")))]
+ mod imp {
+     pub fn set(_: bool, _: &std::path::Path) -> anyhow::Result<()> {
+         anyhow::bail!("not supported here")
+@@ -181,7 +181,7 @@ fn write_or_remove(file: &Path, content: Option<String>) -> anyhow::Result<()> {
+ /// The autostart entry. `Exec` quotes the path, with the characters the desktop entry
+ /// spec says to escape inside quotes escaped, and then every backslash doubled again, as
+ /// the file's own escaping is read first.
+-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
++#[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ fn desktop_entry(exe: &Path) -> String {
+     let mut quoted = String::new();
+     for c in exe.display().to_string().chars() {
+diff --git a/src/awake.rs b/src/awake.rs
+index 0bc1d24..dd301f8 100644
+--- a/src/awake.rs
++++ b/src/awake.rs
+@@ -36,7 +36,7 @@ const GRACE: Duration = Duration::from_secs(3);
+ 
+ /// What playing reads as in the OS's list of what keeps it awake. Looked up when a hold
+ /// is taken, which the window's frames ask for, so once the language is picked.
+-#[cfg(any(target_os = "macos", target_os = "linux"))]
++#[cfg(any(target_os = "macos", target_os = "linux", target_os = "freebsd"))]
+ fn reason() -> &'static str {
+     crate::tr!("status-keeping-awake")
+ }
+@@ -178,7 +178,7 @@ mod os {
+ 
+ /// The desktop portal's Inhibit, which works on Wayland and in a Flatpak. Without one:
+ /// logind's idle lock against sleep, and the screensaver's Inhibit for a video.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ mod os {
+     use std::sync::Arc;
+     use std::sync::atomic::{AtomicU32, Ordering};
+@@ -352,7 +352,7 @@ mod os {
+     }
+ }
+ 
+-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
++#[cfg(not(any(windows, target_os = "macos", target_os = "linux", target_os = "freebsd")))]
+ mod os {
+     use super::Keep;
+ 
+diff --git a/src/deeplink.rs b/src/deeplink.rs
+index ad39b7a..8ed5023 100644
+--- a/src/deeplink.rs
++++ b/src/deeplink.rs
+@@ -26,15 +26,15 @@ pub fn own_scheme(scheme: &str) -> bool {
+ static PENDING: Mutex<Vec<Link>> = Mutex::new(Vec::new());
+ /// The longest message a later launch hands over: a link with its playlist and start
+ /// time and the parameters a share button adds fits easily.
+-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
++#[cfg_attr(not(any(windows, target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ const MAX_MSG: usize = 2048;
+ /// A plain later launch asked for the window (see `forward_show`).
+ static SHOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+ /// What a plain later launch sends instead of a code.
+-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
++#[cfg_attr(not(any(windows, target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ const SHOW_MSG: &str = "show";
+ /// What a launch at sign-in sends: the app is running already, so this one only leaves.
+-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
++#[cfg_attr(not(any(windows, target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ const HERE_MSG: &str = "here";
+ /// Older versions' updater relaunches with this: the old copy may still be exiting, so
+ /// don't hand over to it. (Relaunches now wait for it to exit: see `update::wait_for_predecessor`.)
+@@ -101,7 +101,7 @@ fn message(link: &Link, word: &str) -> String {
+ }
+ 
+ /// What a message from a later launch links to: a jam's code, or a link as given.
+-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
++#[cfg_attr(not(any(windows, target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ fn received(msg: &str) -> Option<Link> {
+     let msg = msg.trim();
+     normalize(msg).map(Link::Jam).or_else(|| crate::link::parse(msg))
+@@ -153,7 +153,7 @@ fn pipe_name() -> String {
+ }
+ 
+ /// Empty, or `-HASH` of a dev profile's `YTM_DATA_DIR`.
+-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
++#[cfg_attr(not(any(windows, target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ fn profile_suffix() -> String {
+     match std::env::var_os("YTM_DATA_DIR") {
+         Some(dir) => {
+@@ -169,7 +169,7 @@ fn profile_suffix() -> String {
+ /// Where the Linux socket lives: `$XDG_RUNTIME_DIR`, else a directory of our own in the
+ /// temp dir. Empty or relative counts as unset: either would put the socket in the
+ /// working directory. (`has_root` is the same as absolute on Linux, and testable on Windows.)
+-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
++#[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ fn runtime_dir(xdg: Option<std::ffi::OsString>, tmp: &std::path::Path, uid: u32) -> std::path::PathBuf {
+     match xdg.map(std::path::PathBuf::from) {
+         Some(dir) if dir.has_root() => dir,
+@@ -180,22 +180,22 @@ fn runtime_dir(xdg: Option<std::ffi::OsString>, tmp: &std::path::Path, uid: u32)
+ #[cfg(windows)]
+ pub use win::{forward_to_running, listen, register_protocol};
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ pub use unix::{forward_to_running, listen};
+ 
+-#[cfg(not(any(windows, target_os = "linux")))]
++#[cfg(not(any(windows, target_os = "linux", target_os = "freebsd")))]
+ pub fn forward_to_running(_code: &str) -> bool {
+     false
+ }
+ 
+-#[cfg(not(any(windows, target_os = "linux")))]
++#[cfg(not(any(windows, target_os = "linux", target_os = "freebsd")))]
+ pub fn listen(_wake: impl Fn() + Send + 'static) {}
+ 
+ #[cfg(not(windows))]
+ pub fn register_protocol() {}
+ 
+ /// The Linux version of the pipe: a Unix socket in a directory only this user can use.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ mod unix {
+     use std::io::{BufRead, Read, Write};
+     use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+@@ -596,7 +596,7 @@ mod tests {
+         }
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn single_instance_socket() {
+         use std::os::unix::fs::PermissionsExt;
+diff --git a/src/downloads/moving.rs b/src/downloads/moving.rs
+index 6bb6022..7a753d2 100644
+--- a/src/downloads/moving.rs
++++ b/src/downloads/moving.rs
+@@ -513,8 +513,14 @@ fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
+     // SAFETY: both end in a zero and live past the call.
+     #[cfg(target_os = "macos")]
+     let done = unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL) } == 0;
++    // FreeBSD has no such call before 16: the file gets its second name first (`relink`).
++    #[cfg(target_os = "freebsd")]
++    let done = {
++        let _ = (&a, &b);
++        return relink(from, to);
++    };
+     // SAFETY: as above.
+-    #[cfg(not(target_os = "macos"))]
++    #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+     let done = unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), libc::RENAME_NOREPLACE) } == 0;
+     if done {
+         return Ok(());
+diff --git a/src/login.rs b/src/login.rs
+index cd65a24..12d9e87 100644
+--- a/src/login.rs
++++ b/src/login.rs
+@@ -210,7 +210,8 @@ fn diagnostic(line: &str) -> Option<String> {
+ /// the older way. `WEBKIT_DISABLE_DMABUF_RENDERER=0` keeps it.
+ pub fn webkit_env(cmd: &mut std::process::Command) {
+     const VAR: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+-    if cfg!(target_os = "linux") && std::env::var_os(VAR).is_none() && std::path::Path::new("/proc/driver/nvidia/version").exists() {
++    let nvidia = if cfg!(target_os = "freebsd") { "/dev/nvidiactl" } else { "/proc/driver/nvidia/version" };
++    if cfg!(any(target_os = "linux", target_os = "freebsd")) && std::env::var_os(VAR).is_none() && std::path::Path::new(nvidia).exists() {
+         cmd.env(VAR, "1");
+     }
+ }
+@@ -229,13 +230,13 @@ pub fn child_main(site: Site, profile_dir: PathBuf) {
+ /// wry's plain `build` only works with an X11 window that already exists, and these
+ /// start hidden (and Wayland has no such window at all).
+ pub fn build_in<'a>(builder: WebViewBuilder<'a>, window: &'a tao::window::Window) -> wry::Result<wry::WebView> {
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     {
+         use tao::platform::unix::WindowExtUnix;
+         use wry::WebViewBuilderExtUnix;
+         builder.build_gtk(window.default_vbox().expect("tao makes a vbox by default"))
+     }
+-    #[cfg(not(target_os = "linux"))]
++    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+     builder.build(window)
+ }
+ 
+diff --git a/src/main.rs b/src/main.rs
+index 0bb9cac..a568fc8 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -267,7 +267,7 @@ fn main() -> eframe::Result {
+             // Links from later launches arrive over a pipe (first instance only).
+             deeplink::listen(wake);
+             // Before the first frame, which then draws in the desktop's light or dark style.
+-            #[cfg(target_os = "linux")]
++            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+             theme::follow_system_scheme(wake);
+             // Whether song notifications can show here (Windows: a Start menu entry).
+             notify::look_up();
+@@ -421,13 +421,13 @@ fn should_show_startup_dialog(background: bool, display: bool) -> bool {
+ }
+ 
+ fn has_display() -> bool {
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     {
+         ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "YTM_WAYLAND_DISPLAY"]
+             .iter()
+             .any(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty()))
+     }
+-    #[cfg(not(target_os = "linux"))]
++    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+     {
+         true
+     }
+@@ -644,7 +644,7 @@ fn trim_heap_periodically() {
+ /// Linux: note what the session is, and pick the window system for this run. Called
+ /// first thing, before any thread starts. Dev hook: `YTM_WAYLAND` keeps the Wayland window.
+ fn settle_window_system() {
+-    if !cfg!(target_os = "linux") {
++    if !cfg!(any(target_os = "linux", target_os = "freebsd")) {
+         return;
+     }
+     // A restart starts the new copy with this run's environment, switch included: undo it
+diff --git a/src/notify.rs b/src/notify.rs
+index 2d5618c..ee688a2 100644
+--- a/src/notify.rs
++++ b/src/notify.rs
+@@ -12,7 +12,7 @@ use std::time::Duration;
+ use crossbeam_channel::{Receiver, Sender};
+ 
+ /// Windows' toasts and the freedesktop notifications Linux desktops show. Not macOS yet.
+-pub const SUPPORTED: bool = cfg!(any(windows, target_os = "linux"));
++pub const SUPPORTED: bool = cfg!(any(windows, target_os = "linux", target_os = "freebsd"));
+ 
+ /// Notifications can show: on Windows, only for a copy with a Start menu entry (looked
+ /// up once, a moment's work: see `look_up`).
+@@ -72,7 +72,7 @@ impl Notifier {
+ }
+ 
+ fn run(rx: Receiver<Song>) {
+-    #[cfg(any(windows, target_os = "linux"))]
++    #[cfg(any(windows, target_os = "linux", target_os = "freebsd"))]
+     let mut os = os::Os::default();
+     while let Ok(song) = rx.recv() {
+         // Skipping through songs: only the one that stays.
+@@ -82,11 +82,11 @@ fn run(rx: Receiver<Song>) {
+         if crate::covers::hidden() {
+             song.cover = None;
+         }
+-        #[cfg(any(windows, target_os = "linux"))]
++        #[cfg(any(windows, target_os = "linux", target_os = "freebsd"))]
+         if let Err(e) = os.show(&song) {
+             log::warn!("song notification: {e}");
+         }
+-        #[cfg(not(any(windows, target_os = "linux")))]
++        #[cfg(not(any(windows, target_os = "linux", target_os = "freebsd")))]
+         let _ = song;
+     }
+ }
+@@ -219,7 +219,7 @@ mod os {
+     }
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ mod os {
+     use std::time::Duration;
+ 
+@@ -304,7 +304,7 @@ mod tests {
+ 
+     /// Sends two to the session bus's notification server, the second replacing the first:
+     /// `cargo test -- --ignored notifies_on_the_session_bus --nocapture`
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     #[ignore]
+     fn notifies_on_the_session_bus() {
+diff --git a/src/proxy.rs b/src/proxy.rs
+index f655135..278f5d6 100644
+--- a/src/proxy.rs
++++ b/src/proxy.rs
+@@ -739,7 +739,7 @@ const NO_RELAY: &str = "http://127.0.0.1:9";
+ pub fn needs_relay() -> bool {
+     let p = match active() {
+         Setting::Custom(_) => active().resolve(),
+-        _ if cfg!(target_os = "linux") => webkit_proxy(),
++        _ if cfg!(any(target_os = "linux", target_os = "freebsd")) => webkit_proxy(),
+         _ => None,
+     };
+     p.is_some_and(|p| !p.username().is_empty() || p.scheme().starts_with("socks") || p.scheme() == "https") || dns_active()
+@@ -832,7 +832,7 @@ pub fn webview(b: wry::WebViewBuilder<'_>, unbound: bool) -> wry::WebViewBuilder
+     }
+     #[cfg(not(windows))]
+     let _ = unbound;
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     if let Some(p) = webkit_proxy() {
+         let endpoint = wry::ProxyEndpoint { host: p.host_str().unwrap_or_default().to_owned(), port: p.port_or_known_default().unwrap_or(8080).to_string() };
+         return b.with_proxy_config(if p.scheme().starts_with("socks") { wry::ProxyConfig::Socks5(endpoint) } else { wry::ProxyConfig::Http(endpoint) });
+diff --git a/src/recognize/capture.rs b/src/recognize/capture.rs
+index 31db0cf..1c823bc 100644
+--- a/src/recognize/capture.rs
++++ b/src/recognize/capture.rs
+@@ -104,7 +104,7 @@ fn macos_at_least(major: u32, minor: u32) -> bool {
+ /// `parec`, PulseAudio's, which PipeWire's Pulse server answers too: no library linked,
+ /// so the app starts without either. It mixes down and resamples: the audio comes as the
+ /// fingerprint wants it.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ fn run(stop: &AtomicBool, tx: &Tx) -> Result<(), Problem> {
+     use std::io::Read;
+     use std::process::{Command, Stdio};
+@@ -147,12 +147,12 @@ fn run(stop: &AtomicBool, tx: &Tx) -> Result<(), Problem> {
+     let _ = reader.join();
+     done
+ }
+-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
++#[cfg(not(any(windows, target_os = "macos", target_os = "linux", target_os = "freebsd")))]
+ fn run(_stop: &AtomicBool, _tx: &Tx) -> Result<(), Problem> {
+     Err(Problem::Unsupported)
+ }
+ 
+-#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
++#[cfg(any(windows, target_os = "macos", target_os = "linux", target_os = "freebsd"))]
+ fn failed(e: impl std::fmt::Display, p: Problem) -> Problem {
+     log::warn!("recognize: capture: {e}");
+     p
+diff --git a/src/theme.rs b/src/theme.rs
+index b4e457b..a6161ce 100644
+--- a/src/theme.rs
++++ b/src/theme.rs
+@@ -501,7 +501,7 @@ fn read_system_light() -> Option<bool> {
+ }
+ 
+ /// The Linux desktop's light or dark style, as `follow_system_scheme` last heard it.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ fn system_light() -> Option<bool> {
+     match SCHEME.load(std::sync::atomic::Ordering::Relaxed) {
+         1 => Some(false),
+@@ -511,12 +511,12 @@ fn system_light() -> Option<bool> {
+ }
+ 
+ /// 0: no answer (yet), 1: dark, 2: light.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ static SCHEME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ const SETTINGS: &str = "org.freedesktop.portal.Settings";
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ const APPEARANCE: (&str, &str) = ("org.freedesktop.appearance", "color-scheme");
+ 
+ /// Follow the desktop's light or dark style, from the settings portal's `color-scheme`
+@@ -524,7 +524,7 @@ const APPEARANCE: (&str, &str) = ("org.freedesktop.appearance", "color-scheme");
+ /// each change the moment the desktop makes it and `wake`s the UI to draw it (an idle
+ /// window draws nothing otherwise). Waits a moment for the first answer, so the first
+ /// frame already has the desktop's style.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ pub fn follow_system_scheme(wake: impl Fn() + Copy + Send + 'static) {
+     use dbus::arg::{RefArg, Variant};
+     use std::sync::atomic::Ordering;
+@@ -584,7 +584,7 @@ pub fn follow_system_scheme(wake: impl Fn() + Copy + Send + 'static) {
+ 
+ /// `SCHEME` for the portal's `color-scheme`: 0 no preference, 1 dark, 2 light. GNOME's
+ /// light style is its "default", which elsewhere means no preference.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ fn scheme(color_scheme: Option<u64>, gnome: bool) -> u8 {
+     match color_scheme {
+         Some(1) => 1,
+@@ -596,7 +596,7 @@ fn scheme(color_scheme: Option<u64>, gnome: bool) -> u8 {
+ 
+ /// `org.freedesktop.appearance` `color-scheme`. Older portals have only `Read`, which
+ /// wraps the value in a second variant.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ fn portal_color_scheme(portal: &dbus::blocking::Proxy<&dbus::blocking::Connection>) -> Option<u64> {
+     use dbus::arg::{RefArg, Variant};
+     let (v,): (Variant<Box<dyn RefArg>>,) = portal.method_call(SETTINGS, "ReadOne", APPEARANCE).or_else(|_| portal.method_call(SETTINGS, "Read", APPEARANCE)).ok()?;
+@@ -604,12 +604,12 @@ fn portal_color_scheme(portal: &dbus::blocking::Proxy<&dbus::blocking::Connectio
+ }
+ 
+ /// The number in a variant, however many variants deep.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ fn variant_number(a: &dyn dbus::arg::RefArg) -> Option<u64> {
+     a.as_u64().or_else(|| a.as_iter()?.next().and_then(variant_number))
+ }
+ 
+-#[cfg(not(any(windows, target_os = "linux")))]
++#[cfg(not(any(windows, target_os = "linux", target_os = "freebsd")))]
+ fn system_light() -> Option<bool> {
+     None
+ }
+@@ -1628,6 +1628,14 @@ const CANDIDATES: &[(&str, u32)] = &[
+     ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 0),
+     ("/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf", 0),
+     ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
++    // FreeBSD's packages.
++    ("/usr/local/share/fonts/noto/NotoSans-Regular.ttf", 0),
++    ("/usr/local/share/fonts/noto/NotoSansCJKjp-Regular.otf", 0),
++    ("/usr/local/share/fonts/noto/NotoSansCJKsc-Regular.otf", 0),
++    ("/usr/local/share/fonts/noto/NotoSansCJKtc-Regular.otf", 0),
++    ("/usr/local/share/fonts/noto/NotoSansCJKkr-Regular.otf", 0),
++    ("/usr/local/share/fonts/noto/NotoSansSymbols2-Regular.ttf", 0),
++    ("/usr/local/share/fonts/dejavu/DejaVuSans.ttf", 0),
+ ];
+ 
+ // Native color emoji fonts, after the other fallbacks: these keep drawing the plain symbols
+@@ -1643,6 +1651,7 @@ const COLOR_EMOJI: &[&str] = &[
+     "/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf",
+     "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf",
+     "/usr/share/fonts/noto/NotoColorEmoji.ttf",
++    "/usr/local/share/fonts/noto/NotoColorEmoji.ttf",
+ ];
+ 
+ /// Ascent and line height in em, as egui lays text out (skrifa's metrics: OS/2 typo
+@@ -1849,7 +1858,7 @@ pub fn apply_chrome(ctx: &egui::Context, p: &crate::preset::Preset, lyrics: &cra
+ /// X11 title bar the desktop draws takes it from the window (`_GTK_THEME_VARIANT`), and a
+ /// window told nothing gets the desktop's default whatever Mode says. Not on macOS: a window
+ /// told a theme hears no more of the system's, which Mode: System needs (#412).
+-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
++#[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ pub fn sync_window_theme(ctx: &egui::Context, light: bool) {
+     let id = egui::Id::unique("window-theme-light");
+     if ctx.data(|d| d.get_temp::<bool>(id)) != Some(light) {
+@@ -2085,7 +2094,7 @@ mod tests {
+         assert!(stretches(&ctx));
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn the_portals_color_scheme_reads_from_one_variant_or_two() {
+         use dbus::arg::{RefArg, Variant};
+@@ -2096,7 +2105,7 @@ mod tests {
+         assert_eq!(variant_number(&Variant(Box::new("dark".to_owned()) as Box<dyn RefArg>)), None);
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn gnomes_default_style_is_light_and_no_preference_elsewhere() {
+         assert_eq!(scheme(Some(1), true), 1);
+diff --git a/src/tray.rs b/src/tray.rs
+index cf2b061..4a8f93d 100644
+--- a/src/tray.rs
++++ b/src/tray.rs
+@@ -63,7 +63,7 @@ fn icon_size() -> u32 {
+ /// The tray can't work on this system (Linux: the desktop has none, or there's no D-Bus):
+ /// the setting turns itself off and says why under it.
+ #[derive(Debug)]
+-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
++#[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(dead_code))]
+ pub struct Unsupported(pub String);
+ 
+ impl std::fmt::Display for Unsupported {
+@@ -82,13 +82,13 @@ struct Now {
+ }
+ 
+ pub struct Tray {
+-    #[cfg(not(target_os = "linux"))]
++    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+     icon: Icon,
+     /// Changes for the icon's thread to make. Dropped, the thread takes the icon away.
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     changes: std::sync::mpsc::Sender<Change>,
+     /// Whether the desktop has a tray now.
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     online: std::sync::Arc<AtomicBool>,
+     /// What the "Show"/"Hide" item says now: true for "Hide".
+     shown: bool,
+@@ -101,14 +101,14 @@ impl Tray {
+     /// `wait` (Linux): with no tray yet, keep the icon ready for when there is one, as at
+     /// sign-in, where the app can start before the desktop's tray does. Without it that's
+     /// `Unsupported`.
+-    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
++    #[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(unused_variables))]
+     pub fn new(icon: &crate::appicon::Variant, wait: bool, wake: impl Fn() + Send + Sync + Clone + 'static) -> anyhow::Result<Self> {
+         let size = icon_size();
+         let png = icon.rgba(size).ok_or_else(|| anyhow::anyhow!("icon doesn't decode"))?;
+         log::debug!("tray icon: {} at {size} px", icon.id);
+-        #[cfg(not(target_os = "linux"))]
++        #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+         return Ok(Self { icon: build(png, wake)?, shown: false, now: Now::default() });
+-        #[cfg(target_os = "linux")]
++        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+         {
+             use std::sync::mpsc::{RecvTimeoutError, channel};
+             // ksni only says when the tray goes and comes back, so it's there until it says not.
+@@ -146,9 +146,9 @@ impl Tray {
+     /// Whether there's an icon to bring the window back with. On Linux there isn't while
+     /// the desktop has no tray (not started yet, turned off or restarting).
+     pub fn visible(&self) -> bool {
+-        #[cfg(not(target_os = "linux"))]
++        #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+         return true;
+-        #[cfg(target_os = "linux")]
++        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+         self.online.load(Ordering::Relaxed)
+     }
+ 
+@@ -158,9 +158,9 @@ impl Tray {
+             return;
+         }
+         self.shown = shown;
+-        #[cfg(not(target_os = "linux"))]
++        #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+         self.icon.set_shown(shown);
+-        #[cfg(target_os = "linux")]
++        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+         let _ = self.changes.send(Box::new(move |t| t.shown = shown));
+     }
+ 
+@@ -172,19 +172,19 @@ impl Tray {
+             return;
+         }
+         self.now = now.clone();
+-        #[cfg(not(target_os = "linux"))]
++        #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+         self.icon.set_now(&now);
+-        #[cfg(target_os = "linux")]
++        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+         let _ = self.changes.send(Box::new(move |t| t.set_now(now)));
+     }
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ type Change = Box<dyn FnOnce(&mut LinuxTray) + Send>;
+ 
+ /// Why there's no icon. Someone turning the setting on is told it can't work here; with
+ /// `wait` it was on already, and one launch without D-Bus shouldn't turn it off.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ fn failed(e: ksni::Error, wait: bool) -> anyhow::Error {
+     if wait {
+         return e.into();
+@@ -195,7 +195,7 @@ fn failed(e: ksni::Error, wait: bool) -> anyhow::Error {
+ 
+ /// The song for a tooltip that may read it as markup. Only one with a "<" is escaped:
+ /// KDE shows the rest as plain text, where "&amp;" would stay "&amp;".
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ fn tooltip_song(song: &str) -> String {
+     if !song.contains('<') {
+         return song.to_owned();
+@@ -205,7 +205,7 @@ fn tooltip_song(song: &str) -> String {
+ 
+ /// "Aeri", with the song under it, on Windows and macOS. Windows cuts a tooltip off at
+ /// 127 characters (UTF-16 ones), so a long one ends in "…" there instead.
+-#[cfg(any(not(target_os = "linux"), test))]
++#[cfg(any(not(any(target_os = "linux", target_os = "freebsd")), test))]
+ fn tooltip(song: Option<&str>) -> String {
+     let Some(song) = song else { return "Aeri".to_owned() };
+     cut(&format!("Aeri\n{song}"), 127, |g| g.encode_utf16().count())
+@@ -319,7 +319,7 @@ fn push(cmd: Cmd, wake: &impl Fn()) {
+     wake();
+ }
+ 
+-#[cfg(not(target_os = "linux"))]
++#[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+ fn interact(wake: &impl Fn()) {
+     INTERACTING.store(true, Ordering::Relaxed);
+     wake();
+@@ -340,7 +340,7 @@ pub fn finish_interaction() {
+     INTERACTING.store(false, Ordering::Relaxed);
+ }
+ 
+-#[cfg(not(target_os = "linux"))]
++#[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+ mod desktop {
+     use std::sync::Once;
+ 
+@@ -436,10 +436,10 @@ mod desktop {
+     }
+ }
+ 
+-#[cfg(not(target_os = "linux"))]
++#[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+ use desktop::{Icon, build};
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ struct LinuxTray {
+     icon: ksni::Icon,
+     png: image::RgbaImage,
+@@ -449,7 +449,7 @@ struct LinuxTray {
+     wake: Box<dyn Fn() + Send + Sync>,
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ impl LinuxTray {
+     fn new(png: image::RgbaImage, online: std::sync::Arc<AtomicBool>, wake: impl Fn() + Send + Sync + 'static) -> Self {
+         let (width, height) = png.dimensions();
+@@ -484,7 +484,7 @@ impl LinuxTray {
+     }
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ impl ksni::Tray for LinuxTray {
+     fn id(&self) -> String {
+         "ytm-rs".to_owned()
+@@ -600,14 +600,14 @@ mod tests {
+         assert!(emoji.encode_utf16().count() <= 127);
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn no_tray_turns_the_setting_off_only_when_it_was_just_turned_on() {
+         assert!(failed(ksni::Error::WontShow, false).downcast_ref::<Unsupported>().is_some());
+         assert!(failed(ksni::Error::WontShow, true).downcast_ref::<Unsupported>().is_none());
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn the_icon_follows_the_desktops_tray() {
+         use ksni::Tray as _;
+@@ -620,7 +620,7 @@ mod tests {
+         assert!(online.load(Ordering::Relaxed));
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn linux_tooltip_has_the_name_once_and_the_song_as_written() {
+         use ksni::Tray as _;
+diff --git a/src/turnstile.rs b/src/turnstile.rs
+index 9c22889..caf6289 100644
+--- a/src/turnstile.rs
++++ b/src/turnstile.rs
+@@ -61,7 +61,7 @@ pub fn obtain(profile_dir: PathBuf) -> anyhow::Result<String> {
+     crate::proxy::pass_to(&mut cmd);
+     crate::login::webkit_env(&mut cmd);
+     // The player can use XWayland for window controls while verification uses native Wayland.
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     if let Some(display) = std::env::var_os("YTM_WAYLAND_DISPLAY") {
+         cmd.env("WAYLAND_DISPLAY", display).env("XDG_SESSION_TYPE", "wayland").env("GDK_BACKEND", "wayland");
+     }
+diff --git a/src/ui/mod.rs b/src/ui/mod.rs
+index c28e7e9..c452b6a 100644
+--- a/src/ui/mod.rs
++++ b/src/ui/mod.rs
+@@ -3125,7 +3125,7 @@ impl eframe::App for App {
+         let layout = self.mini.layout(&ctx);
+         // Only the player bar shows the window's material once the pages are covered.
+         crate::backdrop::follow(crate::backdrop::shows() && !self.mini.pill_showing(), light && (np < 1.0 || layout != mini::Layout::Full));
+-        #[cfg(target_os = "linux")]
++        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+         theme::sync_window_theme(&ctx, self.light_pages(&ctx));
+         // The installed fonts arrived: the theme's can be loaded now. Not the first frame,
+         // which is applying anyway and adds a texture loader.
+diff --git a/src/ui/pages.rs b/src/ui/pages.rs
+index c3e2bf3..aae5668 100644
+--- a/src/ui/pages.rs
++++ b/src/ui/pages.rs
+@@ -2879,7 +2879,7 @@ fn restart_reasons(app: &App) -> Vec<&'static str> {
+     if app.close_to_tray && crate::wayland_window() {
+         why.push(tr!("settings-close-to-tray-restart-desc"));
+     }
+-    if cfg!(target_os = "linux") && super::titlebar::Choice::load(dir).own_here() != super::titlebar::custom() && std::env::var_os("YTM_NATIVE_TITLEBAR").is_none() {
++    if cfg!(any(target_os = "linux", target_os = "freebsd")) && super::titlebar::Choice::load(dir).own_here() != super::titlebar::custom() && std::env::var_os("YTM_NATIVE_TITLEBAR").is_none() {
+         why.push(tr!("settings-title-bar-restart-desc"));
+     }
+     if app.wgpu_renderer != (renderer::active() == Renderer::Wgpu) {
+@@ -4742,7 +4742,7 @@ fn settings_window(app: &mut App, ui: &mut Ui) {
+         }
+         divider(ui);
+         // On some Linux desktops a click on the icon opens its menu.
+-        let how = if cfg!(target_os = "linux") {
++        let how = if cfg!(any(target_os = "linux", target_os = "freebsd")) {
+             tr!("settings-close-to-tray-desc-linux")
+         } else {
+             tr!("settings-close-to-tray-desc")
+@@ -4816,7 +4816,7 @@ fn settings_window(app: &mut App, ui: &mut Ui) {
+ /// Settings › Advanced: how the window's drawn, which takes a restart.
+ fn settings_advanced(app: &mut App, ui: &mut Ui) {
+     settings_section(ui, tr!("settings-advanced"), None, None, |ui| {
+-        if cfg!(target_os = "linux") {
++        if cfg!(any(target_os = "linux", target_os = "freebsd")) {
+             use super::titlebar::Choice;
+             let dir = app.backend.data_dir().to_owned();
+             let saved = Choice::load(&dir);
+@@ -5005,7 +5005,7 @@ fn settings_backdrop(app: &mut App, ui: &mut Ui) {
+ /// Settings › Appearance › App icon.
+ fn settings_app_icon(app: &mut App, ui: &mut Ui) {
+     // Linux desktops take the icon from the app's menu entry.
+-    let (what, more) = if cfg!(target_os = "linux") {
++    let (what, more) = if cfg!(any(target_os = "linux", target_os = "freebsd")) {
+         (tr!("settings-app-icon-note-linux"), "")
+     } else {
+         (tr!("settings-app-icon-note"), " A pinned taskbar icon can take a moment to catch up.")
+diff --git a/src/ui/titlebar.rs b/src/ui/titlebar.rs
+index c704f38..6a70bf8 100644
+--- a/src/ui/titlebar.rs
++++ b/src/ui/titlebar.rs
+@@ -144,7 +144,7 @@ fn decide(data_dir: &std::path::Path) -> bool {
+     if std::env::var_os("YTM_NATIVE_TITLEBAR").is_some() {
+         return false;
+     }
+-    if cfg!(target_os = "linux") {
++    if cfg!(any(target_os = "linux", target_os = "freebsd")) {
+         return Choice::load(data_dir).own_here();
+     }
+     cfg!(windows)
+diff --git a/src/vault.rs b/src/vault.rs
+index a4613ac..82078ca 100644
+--- a/src/vault.rs
++++ b/src/vault.rs
+@@ -24,7 +24,7 @@ fn key(name: &str, data_dir: &Path) -> String {
+     }
+ }
+ 
+-#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++#[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+ mod store {
+     /// Credential Manager's limit on one secret. Secrets written in parts are read back
+     /// by this size everywhere, so those saved in parts by earlier versions still load.
+@@ -223,7 +223,7 @@ mod either {
+     /// Tests leave the desktop's keyring alone unless asked (`YTM_TEST_KEYRING=1`): a
+     /// locked one doesn't refuse, it waits on its unlock prompt, and the test run with it.
+     /// The Credential Manager never asks anything, so on Windows they use it.
+-    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++    #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+     pub fn use_store() -> bool {
+         !cfg!(test) || cfg!(windows) || std::env::var_os("YTM_TEST_KEYRING").is_some()
+     }
+@@ -231,10 +231,10 @@ mod either {
+     /// Secrets the Keychain refused since the app started. Each try at one asks for the
+     /// login password again, and the Google sign-in is saved every few minutes, so after a
+     /// refusal it's left alone until the next start and the file is used.
+-    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++    #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+     pub struct Refused(std::sync::Mutex<std::collections::BTreeSet<String>>);
+ 
+-    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++    #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+     impl Refused {
+         pub const fn new() -> Self {
+             Self(std::sync::Mutex::new(std::collections::BTreeSet::new()))
+@@ -252,19 +252,19 @@ mod either {
+         }
+     }
+ 
+-    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++    #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+     static REFUSED: Refused = Refused::new();
+ 
+     /// Whether the store may hold a secret it failed to hand over. On Linux it's often not
+     /// there at all, and what was saved is in the file.
+-    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++    #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+     fn may_hold(e: &anyhow::Error) -> bool {
+-        !cfg!(target_os = "linux") || locked(e)
++        !cfg!(any(target_os = "linux", target_os = "freebsd")) || locked(e)
+     }
+ 
+     /// Whether it's the Secret Service that's locked. One with no default keyring gives the
+     /// same error around another: it has looked in all the others by then, and found nothing.
+-    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++    #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+     pub fn locked(e: &anyhow::Error) -> bool {
+         matches!(e.downcast_ref(), Some(keyring::Error::NoStorageAccess(e)) if format!("{e:?}") != "NoResult")
+     }
+@@ -279,7 +279,7 @@ mod either {
+         if let Ok(Some(s)) = in_file {
+             return Ok(Some(s));
+         }
+-        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++        #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+         if use_store() {
+             anyhow::ensure!(!REFUSED.has(key), "the Keychain refused it before");
+             match super::store::get(key) {
+@@ -298,7 +298,7 @@ mod either {
+     }
+ 
+     pub fn set(key: &str, dir: &Path, secret: &[u8]) -> anyhow::Result<()> {
+-        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++        #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+         if use_store() && !REFUSED.has(key) {
+             match super::store::set(key, secret) {
+                 // Saved in the keyring: drop any copy an earlier run left in a file.
+@@ -313,7 +313,7 @@ mod either {
+     }
+ 
+     pub fn delete(key: &str, dir: &Path) -> anyhow::Result<()> {
+-        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
++        #[cfg(any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+         if use_store()
+             && let Err(e) = super::store::delete(key)
+         {
+@@ -348,7 +348,7 @@ pub fn delete(name: &str, data_dir: &Path) {
+     }
+ }
+ 
+-#[cfg(all(test, any(windows, target_os = "linux", target_os = "macos")))]
++#[cfg(all(test, any(windows, target_os = "linux", target_os = "freebsd", target_os = "macos")))]
+ mod answers {
+     /// Named as the Secret Service's own are, which are made in a crate of the keyring's.
+     #[derive(Debug)]
+@@ -464,7 +464,7 @@ mod stress {
+     }
+ }
+ 
+-#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
++#[cfg(all(test, any(target_os = "linux", target_os = "freebsd", target_os = "macos")))]
+ mod unix_tests {
+     #[test]
+     fn round_trip_in_keyring_or_file() {
+diff --git a/src/ytdlp.rs b/src/ytdlp.rs
+index a9f0690..1915609 100644
+--- a/src/ytdlp.rs
++++ b/src/ytdlp.rs
+@@ -32,7 +32,10 @@ const ASSET: &str = "yt-dlp.exe";
+ const ASSET: &str = "yt-dlp_arm64.exe";
+ #[cfg(target_os = "macos")]
+ const ASSET: &str = "yt-dlp_macos";
+-#[cfg(all(unix, not(target_os = "macos")))]
++/// No FreeBSD binary: the Python zipapp, which runs with the `python3` on the `PATH`.
++#[cfg(target_os = "freebsd")]
++const ASSET: &str = "yt-dlp";
++#[cfg(all(unix, not(any(target_os = "macos", target_os = "freebsd"))))]
+ const ASSET: &str = match (cfg!(target_env = "musl"), cfg!(target_arch = "aarch64")) {
+     (false, false) => "yt-dlp_linux",
+     (false, true) => "yt-dlp_linux_aarch64",
+diff --git a/vendor/eframe/src/epi.rs b/vendor/eframe/src/epi.rs
+index 3b618be..eeb20ec 100644
+--- a/vendor/eframe/src/epi.rs
++++ b/vendor/eframe/src/epi.rs
+@@ -884,7 +884,7 @@ impl Frame {
+         };
+ 
+         cfg_select! {
+-            all(any(feature = "wayland", feature = "x11"), target_os = "linux") => {
++            all(any(feature = "wayland", feature = "x11"), any(target_os = "linux", target_os = "freebsd")) => {
+                 use winit::platform::startup_notify::WindowExtStartupNotify as _;
+                 if let Err(err) = window.request_activation_token() {
+                     log::debug!("request_activation_token failed: {err}");
+diff --git a/vendor/eframe/src/native/glow_integration.rs b/vendor/eframe/src/native/glow_integration.rs
+index 0db54a2..0416067 100644
+--- a/vendor/eframe/src/native/glow_integration.rs
++++ b/vendor/eframe/src/native/glow_integration.rs
+@@ -1586,7 +1586,7 @@ impl GlutinWindowContext {
+             viewport.process_commands(egui_ctx, commands);
+ 
+             // For Wayland : https://github.com/emilk/egui/issues/4196
+-            if cfg!(target_os = "linux")
++            if cfg!(any(target_os = "linux", target_os = "freebsd"))
+                 && let Some(window) = &viewport.window
+                 && let Some(old_inner_size) = old_inner_size
+             {
+diff --git a/vendor/eframe/src/native/wgpu_integration.rs b/vendor/eframe/src/native/wgpu_integration.rs
+index 9b2307c..bb6f6de 100644
+--- a/vendor/eframe/src/native/wgpu_integration.rs
++++ b/vendor/eframe/src/native/wgpu_integration.rs
+@@ -1371,7 +1371,7 @@ fn handle_viewport_output(
+         viewport.process_commands(egui_ctx, commands);
+ 
+         // For Wayland : https://github.com/emilk/egui/issues/4196
+-        if cfg!(target_os = "linux")
++        if cfg!(any(target_os = "linux", target_os = "freebsd"))
+             && let Some(window) = viewport.window.as_ref()
+             && let Some(old_inner_size) = old_inner_size
+         {
+diff --git a/vendor/egui-winit/src/lib.rs b/vendor/egui-winit/src/lib.rs
+index 019de98..ea8fe18 100644
+--- a/vendor/egui-winit/src/lib.rs
++++ b/vendor/egui-winit/src/lib.rs
+@@ -2374,7 +2374,7 @@ pub fn create_winit_window_attributes(
+         window_attributes = window_attributes.with_window_icon(winit_icon);
+     }
+ 
+-    #[cfg(all(feature = "wayland", target_os = "linux"))]
++    #[cfg(all(feature = "wayland", any(target_os = "linux", target_os = "freebsd")))]
+     if let Some(app_id) = _app_id {
+         use winit::platform::wayland::WindowAttributesExtWayland as _;
+         window_attributes = window_attributes.with_name(app_id, "");
+@@ -2394,7 +2394,7 @@ pub fn create_winit_window_attributes(
+     // The variables are cleared once read, per the startup-notification
+     // spec: a token is single-use, and leaving it in the environment would
+     // have every later window — and every child process — replay it.
+-    #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
++    #[cfg(all(any(target_os = "linux", target_os = "freebsd"), any(feature = "wayland", feature = "x11")))]
+     {
+         use winit::platform::startup_notify::{
+             WindowAttributesExtStartupNotify as _, reset_activation_token_env,
+@@ -2411,7 +2411,7 @@ pub fn create_winit_window_attributes(
+         }
+     }
+ 
+-    #[cfg(all(feature = "x11", target_os = "linux"))]
++    #[cfg(all(feature = "x11", any(target_os = "linux", target_os = "freebsd")))]
+     {
+         use winit::platform::x11::WindowAttributesExtX11 as _;
+         if let Some(window_type) = _window_type {
+diff --git a/vendor/pulseaudio/src/client/reactor.rs b/vendor/pulseaudio/src/client/reactor.rs
+index 1bf55d4..d29bfa9 100644
+--- a/vendor/pulseaudio/src/client/reactor.rs
++++ b/vendor/pulseaudio/src/client/reactor.rs
+@@ -47,6 +47,15 @@ struct SharedState {
+     protocol_version: u16,
+     next_seq: AtomicU32,
+     _thread_handle: JoinHandle<super::Result<()>>,
++    waker: Arc<Waker>,
++}
++
++// FreeBSD port note: without this the reactor waits on the socket for good after its last
++// handle is dropped, keeping its thread and its connection to the server.
++impl Drop for SharedState {
++    fn drop(&mut self) {
++        let _ = self.waker.0.wake();
++    }
+ }
+ 
+ // We need to wrap this to implement futures::task::ArcWake.
+@@ -61,9 +70,10 @@ impl futures::task::ArcWake for Waker {
+ #[derive(Clone)]
+ pub(super) struct ReactorHandle {
+     state: Weak<Mutex<ReactorState>>,
+-    shared: Arc<SharedState>,
+     outgoing: Sender<(u32, protocol::Command)>,
+     waker: Arc<Waker>,
++    // Last, so that `outgoing` is gone when it wakes the reactor (fields drop in this order).
++    shared: Arc<SharedState>,
+ }
+ 
+ impl ReactorHandle {
+@@ -305,6 +315,10 @@ impl Reactor {
+ 
+         let reactor_thread = std::thread::spawn(move || match reactor.run() {
+             Ok(_) => Ok(()),
++            Err(ClientError::Disconnected) => {
++                log::debug!("PulseAudio connection closed");
++                Err(ClientError::Disconnected)
++            }
+             Err(err) => {
+                 log::error!("Reactor error: {err}");
+                 Err(err)
+@@ -314,11 +328,12 @@ impl Reactor {
+         Ok(ReactorHandle {
+             state: Arc::downgrade(&state),
+             outgoing: cmd_tx,
+-            waker,
++            waker: waker.clone(),
+             shared: Arc::new(SharedState {
+                 protocol_version,
+                 next_seq: AtomicU32::new(1024),
+                 _thread_handle: reactor_thread,
++                waker,
+             }),
+         })
+     }

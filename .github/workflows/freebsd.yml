@@ -1,0 +1,164 @@
+name: FreeBSD package
+
+# Builds Aeri's newest stable release as a FreeBSD 15 amd64 package, cross-compiled on Linux.
+#
+# On a push that changes freebsd/ or by hand, the package is a workflow artifact. Once a day,
+# Aeri is checked for a new stable release. Releases are published only while the repository
+# variable PUBLISH_RELEASES is "true"; without it the daily check does nothing.
+on:
+  push:
+    branches: [main]
+    paths: ["freebsd/**", "!freebsd/README.md", ".github/workflows/freebsd.yml"]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Aeri version, such as 0.5.1 (empty: the newest stable one)"
+        type: string
+        default: ""
+
+# Only the job that publishes may write, and it runs no code of Aeri's.
+permissions:
+  contents: read
+
+concurrency:
+  group: freebsd-${{ github.ref }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      commit: ${{ steps.v.outputs.commit }}
+      pkgversion: ${{ steps.v.outputs.pkgversion }}
+      tag: ${{ steps.v.outputs.tag }}
+      build: ${{ steps.d.outputs.build }}
+      publish: ${{ steps.d.outputs.publish }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - id: v
+        env:
+          VERSION: ${{ inputs.version }}
+        run: freebsd/version.sh "$VERSION" | tee -a "$GITHUB_OUTPUT"
+
+      - id: d
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+          ENABLED: ${{ vars.PUBLISH_RELEASES }}
+        run: |
+          released=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "any(.[]; .tag_name == \"$TAG\")")
+          publish=false; build=true
+          if [ "$ENABLED" = true ] && [ "$released" = false ] && [ "$GITHUB_REF" = refs/heads/main ]; then publish=true; fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then build=$publish; fi
+          echo "released=$released build=$build publish=$publish"
+          { echo "build=$build"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    # A standard runner: free for public repositories. The larger ones are billed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      COMMIT: ${{ needs.check.outputs.commit }}
+      PKGVERSION: ${{ needs.check.outputs.pkgversion }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends clang lld llvm libclang-dev nasm pkg-config zstd libbsd-dev libarchive-dev libssl-dev zlib1g-dev
+          rustup toolchain install stable --profile minimal --target x86_64-unknown-freebsd
+          rustup default stable
+
+      - name: Get Aeri's source and apply the FreeBSD port
+        run: freebsd/source.sh "$VERSION" "$COMMIT" "$RUNNER_TEMP/aeri"
+
+      - name: Get FreeBSD's libraries
+        run: freebsd/sysroot.py "$RUNNER_TEMP/sysroot" "$RUNNER_TEMP/deps"
+
+      # FreeBSD's own package tool, which also runs on Linux.
+      - name: Build pkg
+        env:
+          PKG_COMMIT: 8725e85fbdb16aa58c7bae9989744c6f044ebb41 # 2.5.1, branch release-2.5
+        run: |
+          git init -q "$RUNNER_TEMP/pkg" && cd "$RUNNER_TEMP/pkg"
+          git fetch -q --depth 1 https://github.com/freebsd/pkg.git "$PKG_COMMIT"
+          git checkout -q --detach FETCH_HEAD
+          (./configure && make -j"$(nproc)") > "$RUNNER_TEMP/pkg.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/pkg.log"; exit 1; }
+          src/pkg -v
+
+      - name: Compile
+        run: |
+          freebsd/cross-env.sh "$RUNNER_TEMP/sysroot" "$RUNNER_TEMP/bin" > "$RUNNER_TEMP/env"
+          while IFS='=' read -r key value; do export "$key=$value"; done < "$RUNNER_TEMP/env"
+          cd "$RUNNER_TEMP/aeri"
+          cargo build --release --locked --target x86_64-unknown-freebsd
+
+      - name: Check the program
+        run: freebsd/check-binary.py "$RUNNER_TEMP/aeri/target/x86_64-unknown-freebsd/release/ytm-rs" "$RUNNER_TEMP/sysroot"
+
+      - name: Make the package
+        env:
+          ABI: FreeBSD:15:amd64
+          OSVERSION: "1500000"
+        run: |
+          PKG="$RUNNER_TEMP/pkg/src/pkg" DEPS_FILE="$RUNNER_TEMP/deps" VERSION="$PKGVERSION" \
+            sh freebsd/make-pkg.sh "$RUNNER_TEMP/aeri" "$RUNNER_TEMP/aeri/target/x86_64-unknown-freebsd/release" out
+          "$RUNNER_TEMP/pkg/src/pkg" info -d -l -F "out/aeri-$PKGVERSION.pkg"
+          # The exact source it was built from, which the GPL asks to be offered with it.
+          tar -czf "out/aeri-$PKGVERSION-source.tar.gz" --exclude=.git --exclude=./target \
+            --transform "s|^\.|aeri-$PKGVERSION|" -C "$RUNNER_TEMP/aeri" .
+          (cd out && sha256sum -- * | tee SHA256SUMS)
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: aeri-${{ needs.check.outputs.pkgversion }}-freebsd15-amd64
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  publish:
+    needs: [check, build]
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: aeri-${{ needs.check.outputs.pkgversion }}-freebsd15-amd64
+          path: out
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          PKGVERSION: ${{ needs.check.outputs.pkgversion }}
+        run: |
+          (cd out && sha256sum -c SHA256SUMS)
+          cat > notes.md <<EOF
+          Unofficial FreeBSD 15 amd64 package of [Aeri $VERSION](https://github.com/grapedjuice/aeri/releases/tag/v$VERSION), not made or supported by Aeri's developers.
+
+          \`\`\`sh
+          pkg install ./aeri-$PKGVERSION.pkg
+          \`\`\`
+
+          Built from Aeri's commit \`$COMMIT\` with the FreeBSD port in this repository. It was compiled automatically and has not been run on FreeBSD before publishing. The source archive holds the exact source, under GPL-3.0.
+          EOF
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Aeri $PKGVERSION for FreeBSD 15" --notes-file notes.md out/*

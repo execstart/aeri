@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **This is an unofficial fork that only builds a FreeBSD 15 package of Aeri.** It is not made or supported by Aeri's developers. See [freebsd/README.md](freebsd/README.md) for the package, how it is built and what it changes.
+>
+> Aeri itself is made at [grapedjuice/aeri](https://github.com/grapedjuice/aeri), where the official Windows, macOS and Linux downloads are. Its own README follows.
+
 <div align="center">
   <img src="assets/icon/icon.png" alt="Aeri app icon" width="96">
   <h1>Aeri</h1>
