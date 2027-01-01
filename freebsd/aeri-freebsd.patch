@@ -1,8 +1,8 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 4979746..83fa85f 100644
+index 4fca2c3..89afb6a 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -111,7 +111,7 @@ windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation", "UI_No
+@@ -113,7 +113,7 @@ windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation", "UI_No
  # The audio thread at the system's audio priority, so playback doesn't break up when the CPU is busy.
  cpal = { version = "0.18.2", features = ["realtime"] }
  
@@ -11,7 +11,7 @@ index 4979746..83fa85f 100644
  # The Secret Service (GNOME Keyring, KWallet) for the sign-ins.
  keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
  # The tray icon (tray.rs), over D-Bus. On async-io, as the other users of zbus 5 here are:
-@@ -124,6 +124,14 @@ x11rb = { version = "0.13.2", default-features = false, features = ["screensaver
+@@ -126,6 +126,14 @@ x11rb = { version = "0.13.2", default-features = false, features = ["screensaver
  # distros don't have (#496). Nix builds set OPENSSL_NO_VENDOR to link its own.
  openssl = { version = "0.10", features = ["vendored"] }
  
@@ -26,7 +26,7 @@ index 4979746..83fa85f 100644
  [target.'cfg(target_os = "macos")'.dependencies]
  # Sing through Core ML.
  ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"] }
-@@ -135,7 +143,7 @@ objc2 = "0.6"
+@@ -137,7 +145,7 @@ objc2 = "0.6"
  objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSApplication", "NSBitmapImageRep", "NSButton", "NSControl", "NSEvent", "NSGraphics", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSTrackingArea", "NSView", "NSWindow", "NSWorkspace"] }
  objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSAppleEventDescriptor", "NSAppleEventManager", "NSGeometry", "NSObjCRuntime", "NSProcessInfo", "NSString", "NSUserDefaults"] }
  
@@ -35,7 +35,7 @@ index 4979746..83fa85f 100644
  # The tray icon on Windows and macOS.
  tray-icon = "0.26.1"
  
-@@ -196,3 +204,9 @@ winresource = "0.1.31"
+@@ -202,3 +210,9 @@ winresource = "0.1.31"
  epaint = { path = "vendor/epaint" }
  souvlaki = { path = "vendor/souvlaki" }
  winit = { path = "vendor/winit" }
@@ -59,10 +59,10 @@ index 2a743ca..b586761 100644
          }
          .to_owned()
 diff --git a/src/appicon.rs b/src/appicon.rs
-index ed6c32a..c0ad018 100644
+index 366dff2..1ef74ce 100644
 --- a/src/appicon.rs
 +++ b/src/appicon.rs
-@@ -86,7 +86,7 @@ impl Variant {
+@@ -89,7 +89,7 @@ impl Variant {
      }
  
      /// The 256 px entry, which is a PNG.
@@ -71,7 +71,7 @@ index ed6c32a..c0ad018 100644
      pub fn png(&self) -> &'static [u8] {
          self.entry(ICON_CANVAS)
      }
-@@ -258,20 +258,20 @@ pub fn sync_shortcuts(id: &'static str, data_dir: &Path) {
+@@ -261,20 +261,20 @@ pub fn sync_shortcuts(id: &'static str, data_dir: &Path) {
  /// ran the installer. On Linux they leave install.sh's menu entry as it was, so this brings
  /// it up to date. On macOS nothing changes Classic's behind the app's back.
  pub fn sync_shortcuts_at_launch(id: &'static str, data_dir: &Path) {
@@ -96,7 +96,7 @@ index ed6c32a..c0ad018 100644
              let result = shortcuts::sync(get(id), &data_dir);
              match result {
                  Ok(0) => log::debug!("app icon {id}: shortcuts already up to date"),
-@@ -816,7 +816,7 @@ mod shortcuts {
+@@ -819,7 +819,7 @@ mod shortcuts {
      }
  }
  
@@ -105,7 +105,7 @@ index ed6c32a..c0ad018 100644
  mod shortcuts {
      pub use super::desktop::sync;
  }
-@@ -860,7 +860,7 @@ mod shortcuts {
+@@ -863,7 +863,7 @@ mod shortcuts {
      }
  }
  
@@ -114,7 +114,7 @@ index ed6c32a..c0ad018 100644
  mod shortcuts {
      pub fn sync(_: &super::Variant, _: &std::path::Path) -> anyhow::Result<usize> {
          Ok(0)
-@@ -873,7 +873,7 @@ mod shortcuts {
+@@ -876,7 +876,7 @@ mod shortcuts {
  /// .rpm's, the Arch package's) that goes again for Classic. Only an entry that launches
  /// this exe. An update replaces only the binary, so what else install.sh's entry says is
  /// brought up to date here too (`up_to_date`).
@@ -124,10 +124,10 @@ index ed6c32a..c0ad018 100644
      use std::path::{Path, PathBuf};
  
 diff --git a/src/audio.rs b/src/audio.rs
-index 77ac5de..91e6bd0 100644
+index e3b6535..b023c17 100644
 --- a/src/audio.rs
 +++ b/src/audio.rs
-@@ -1889,9 +1889,36 @@ fn stream_ended(kind: rodio::cpal::ErrorKind) -> bool {
+@@ -1907,9 +1907,36 @@ fn stream_ended(kind: rodio::cpal::ErrorKind) -> bool {
      }
  }
  
@@ -165,15 +165,15 @@ index 77ac5de..91e6bd0 100644
      let find = |want: &str| host.output_devices().ok().and_then(|mut all| all.find(|d| device_id(d).is_some_and(|i| i == want)));
      if let Some(d) = preferred.and_then(find) {
          return Some(d);
-@@ -2073,7 +2100,7 @@ pub struct OutputDevice {
- /// The connected output devices, by the names Windows' sound settings show. `picked`, the
- /// one picked in settings, is listed even where it'd be left out (see `offered`).
- pub fn output_devices(picked: Option<&str>) -> Vec<OutputDevice> {
+@@ -2097,7 +2124,7 @@ pub fn output_devices(picked: Option<&str>) -> Vec<OutputDevice> {
+ /// Like [`output_devices`], optionally hiding disconnected Linux HDMI/DisplayPort ALSA
+ /// outputs whose `/proc/asound/card*/eld#*` reports `monitor_present 0`.
+ pub fn output_devices_filtered(picked: Option<&str>, hide_disconnected: bool) -> Vec<OutputDevice> {
 -    let Ok(all) = rodio::cpal::default_host().output_devices() else { return Vec::new() };
 +    let Ok(all) = output_host().output_devices() else { return Vec::new() };
+     let disconnected = if hide_disconnected { disconnected_alsa() } else { DisconnectedAlsa::default() };
      let all = all
          .filter_map(|d| {
-             let id = device_id(&d)?;
 diff --git a/src/autostart.rs b/src/autostart.rs
 index b86e6e5..f4805a2 100644
 --- a/src/autostart.rs
@@ -342,6 +342,45 @@ index 6bb6022..7a753d2 100644
      let done = unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), libc::RENAME_NOREPLACE) } == 0;
      if done {
          return Ok(());
+diff --git a/src/fullscreen.rs b/src/fullscreen.rs
+index 1c01f29..4e9d4fe 100644
+--- a/src/fullscreen.rs
++++ b/src/fullscreen.rs
+@@ -49,16 +49,16 @@ pub fn refresh_rate() -> Option<f64> {
+     None
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ type LinuxShapeFn = Box<dyn Fn(Option<(i32, i32, i32, i32)>) -> bool + Send + Sync>;
+ 
+ /// Register the Linux input-region hook, from `main`.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ pub fn set_linux_shape(apply: impl Fn(Option<(i32, i32, i32, i32)>) -> bool + Send + Sync + 'static) {
+     let _ = LINUX_SHAPE.set(Box::new(apply));
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ static LINUX_SHAPE: std::sync::OnceLock<LinuxShapeFn> = std::sync::OnceLock::new();
+ 
+ /// Clip the window to a rounded rectangle (left, top, right and bottom edges and corner
+@@ -69,12 +69,12 @@ static LINUX_SHAPE: std::sync::OnceLock<LinuxShapeFn> = std::sync::OnceLock::new
+ pub fn set_window_shape(shape: Option<(i32, i32, i32, i32, i32)>) -> bool {
+     #[cfg(windows)]
+     return imp::set_window_shape(shape);
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     {
+         let Some(apply) = LINUX_SHAPE.get() else { return false };
+         apply(shape.map(|(l, t, r, b, _)| (l, t, r, b)))
+     }
+-    #[cfg(not(any(windows, target_os = "linux")))]
++    #[cfg(not(any(windows, target_os = "linux", target_os = "freebsd")))]
+     {
+         let _ = shape;
+         true
 diff --git a/src/login.rs b/src/login.rs
 index cd65a24..12d9e87 100644
 --- a/src/login.rs
@@ -373,10 +412,10 @@ index cd65a24..12d9e87 100644
  }
  
 diff --git a/src/main.rs b/src/main.rs
-index 0bb9cac..a568fc8 100644
+index 7ea49c5..7a83c73 100644
 --- a/src/main.rs
 +++ b/src/main.rs
-@@ -267,7 +267,7 @@ fn main() -> eframe::Result {
+@@ -273,7 +273,7 @@ fn main() -> eframe::Result {
              // Links from later launches arrive over a pipe (first instance only).
              deeplink::listen(wake);
              // Before the first frame, which then draws in the desktop's light or dark style.
@@ -385,7 +424,16 @@ index 0bb9cac..a568fc8 100644
              theme::follow_system_scheme(wake);
              // Whether song notifications can show here (Windows: a Start menu entry).
              notify::look_up();
-@@ -421,13 +421,13 @@ fn should_show_startup_dialog(background: bool, display: bool) -> bool {
+@@ -337,7 +337,7 @@ fn main() -> eframe::Result {
+                 // eframe sets only the small icon; the taskbar button wants the big one.
+                 appicon::set_window_icon(appicon::get(appicon::load(backend.data_dir())));
+             }
+-            #[cfg(target_os = "linux")]
++            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+             if let Some(window) = cc.winit_window().map(Arc::downgrade) {
+                 fullscreen::set_linux_shape(move |rect| window.upgrade().is_some_and(|w| w.set_input_region(rect).is_ok()));
+             }
+@@ -431,13 +431,13 @@ fn should_show_startup_dialog(background: bool, display: bool) -> bool {
  }
  
  fn has_display() -> bool {
@@ -401,7 +449,7 @@ index 0bb9cac..a568fc8 100644
      {
          true
      }
-@@ -644,7 +644,7 @@ fn trim_heap_periodically() {
+@@ -664,7 +664,7 @@ fn trim_heap_periodically() {
  /// Linux: note what the session is, and pick the window system for this run. Called
  /// first thing, before any thread starts. Dev hook: `YTM_WAYLAND` keeps the Wayland window.
  fn settle_window_system() {
@@ -515,10 +563,10 @@ index 31db0cf..1c823bc 100644
      log::warn!("recognize: capture: {e}");
      p
 diff --git a/src/theme.rs b/src/theme.rs
-index b4e457b..a6161ce 100644
+index 0e45d8a..577d1cf 100644
 --- a/src/theme.rs
 +++ b/src/theme.rs
-@@ -501,7 +501,7 @@ fn read_system_light() -> Option<bool> {
+@@ -504,7 +504,7 @@ fn read_system_light() -> Option<bool> {
  }
  
  /// The Linux desktop's light or dark style, as `follow_system_scheme` last heard it.
@@ -527,7 +575,7 @@ index b4e457b..a6161ce 100644
  fn system_light() -> Option<bool> {
      match SCHEME.load(std::sync::atomic::Ordering::Relaxed) {
          1 => Some(false),
-@@ -511,12 +511,12 @@ fn system_light() -> Option<bool> {
+@@ -514,12 +514,12 @@ fn system_light() -> Option<bool> {
  }
  
  /// 0: no answer (yet), 1: dark, 2: light.
@@ -543,7 +591,7 @@ index b4e457b..a6161ce 100644
  const APPEARANCE: (&str, &str) = ("org.freedesktop.appearance", "color-scheme");
  
  /// Follow the desktop's light or dark style, from the settings portal's `color-scheme`
-@@ -524,7 +524,7 @@ const APPEARANCE: (&str, &str) = ("org.freedesktop.appearance", "color-scheme");
+@@ -527,7 +527,7 @@ const APPEARANCE: (&str, &str) = ("org.freedesktop.appearance", "color-scheme");
  /// each change the moment the desktop makes it and `wake`s the UI to draw it (an idle
  /// window draws nothing otherwise). Waits a moment for the first answer, so the first
  /// frame already has the desktop's style.
@@ -552,7 +600,7 @@ index b4e457b..a6161ce 100644
  pub fn follow_system_scheme(wake: impl Fn() + Copy + Send + 'static) {
      use dbus::arg::{RefArg, Variant};
      use std::sync::atomic::Ordering;
-@@ -584,7 +584,7 @@ pub fn follow_system_scheme(wake: impl Fn() + Copy + Send + 'static) {
+@@ -587,7 +587,7 @@ pub fn follow_system_scheme(wake: impl Fn() + Copy + Send + 'static) {
  
  /// `SCHEME` for the portal's `color-scheme`: 0 no preference, 1 dark, 2 light. GNOME's
  /// light style is its "default", which elsewhere means no preference.
@@ -561,7 +609,7 @@ index b4e457b..a6161ce 100644
  fn scheme(color_scheme: Option<u64>, gnome: bool) -> u8 {
      match color_scheme {
          Some(1) => 1,
-@@ -596,7 +596,7 @@ fn scheme(color_scheme: Option<u64>, gnome: bool) -> u8 {
+@@ -599,7 +599,7 @@ fn scheme(color_scheme: Option<u64>, gnome: bool) -> u8 {
  
  /// `org.freedesktop.appearance` `color-scheme`. Older portals have only `Read`, which
  /// wraps the value in a second variant.
@@ -570,7 +618,7 @@ index b4e457b..a6161ce 100644
  fn portal_color_scheme(portal: &dbus::blocking::Proxy<&dbus::blocking::Connection>) -> Option<u64> {
      use dbus::arg::{RefArg, Variant};
      let (v,): (Variant<Box<dyn RefArg>>,) = portal.method_call(SETTINGS, "ReadOne", APPEARANCE).or_else(|_| portal.method_call(SETTINGS, "Read", APPEARANCE)).ok()?;
-@@ -604,12 +604,12 @@ fn portal_color_scheme(portal: &dbus::blocking::Proxy<&dbus::blocking::Connectio
+@@ -607,12 +607,12 @@ fn portal_color_scheme(portal: &dbus::blocking::Proxy<&dbus::blocking::Connectio
  }
  
  /// The number in a variant, however many variants deep.
@@ -585,7 +633,7 @@ index b4e457b..a6161ce 100644
  fn system_light() -> Option<bool> {
      None
  }
-@@ -1628,6 +1628,14 @@ const CANDIDATES: &[(&str, u32)] = &[
+@@ -1646,6 +1646,14 @@ const CANDIDATES: &[(&str, u32)] = &[
      ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 0),
      ("/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf", 0),
      ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
@@ -600,7 +648,7 @@ index b4e457b..a6161ce 100644
  ];
  
  // Native color emoji fonts, after the other fallbacks: these keep drawing the plain symbols
-@@ -1643,6 +1651,7 @@ const COLOR_EMOJI: &[&str] = &[
+@@ -1661,6 +1669,7 @@ const COLOR_EMOJI: &[&str] = &[
      "/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf",
      "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf",
      "/usr/share/fonts/noto/NotoColorEmoji.ttf",
@@ -608,7 +656,7 @@ index b4e457b..a6161ce 100644
  ];
  
  /// Ascent and line height in em, as egui lays text out (skrifa's metrics: OS/2 typo
-@@ -1849,7 +1858,7 @@ pub fn apply_chrome(ctx: &egui::Context, p: &crate::preset::Preset, lyrics: &cra
+@@ -1867,7 +1876,7 @@ pub fn apply_chrome(ctx: &egui::Context, p: &crate::preset::Preset, lyrics: &cra
  /// X11 title bar the desktop draws takes it from the window (`_GTK_THEME_VARIANT`), and a
  /// window told nothing gets the desktop's default whatever Mode says. Not on macOS: a window
  /// told a theme hears no more of the system's, which Mode: System needs (#412).
@@ -617,7 +665,7 @@ index b4e457b..a6161ce 100644
  pub fn sync_window_theme(ctx: &egui::Context, light: bool) {
      let id = egui::Id::unique("window-theme-light");
      if ctx.data(|d| d.get_temp::<bool>(id)) != Some(light) {
-@@ -2085,7 +2094,7 @@ mod tests {
+@@ -2103,7 +2112,7 @@ mod tests {
          assert!(stretches(&ctx));
      }
  
@@ -626,7 +674,7 @@ index b4e457b..a6161ce 100644
      #[test]
      fn the_portals_color_scheme_reads_from_one_variant_or_two() {
          use dbus::arg::{RefArg, Variant};
-@@ -2096,7 +2105,7 @@ mod tests {
+@@ -2114,7 +2123,7 @@ mod tests {
          assert_eq!(variant_number(&Variant(Box::new("dark".to_owned()) as Box<dyn RefArg>)), None);
      }
  
@@ -636,10 +684,19 @@ index b4e457b..a6161ce 100644
      fn gnomes_default_style_is_light_and_no_preference_elsewhere() {
          assert_eq!(scheme(Some(1), true), 1);
 diff --git a/src/tray.rs b/src/tray.rs
-index cf2b061..4a8f93d 100644
+index d50dd13..4a1cdcd 100644
 --- a/src/tray.rs
 +++ b/src/tray.rs
-@@ -63,7 +63,7 @@ fn icon_size() -> u32 {
+@@ -32,7 +32,7 @@ static PENDING: Mutex<Vec<Cmd>> = Mutex::new(Vec::new());
+ static INTERACTING: AtomicBool = AtomicBool::new(false);
+ 
+ /// How far a notch of the wheel over the icon moves the volume, in percent (Settings › Sound).
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ pub static VOLUME_STEP: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+ 
+ /// How soon a second click makes a double-click: the system's on Windows, macOS's default there.
+@@ -67,7 +67,7 @@ fn icon_size() -> u32 {
  /// The tray can't work on this system (Linux: the desktop has none, or there's no D-Bus):
  /// the setting turns itself off and says why under it.
  #[derive(Debug)]
@@ -648,7 +705,7 @@ index cf2b061..4a8f93d 100644
  pub struct Unsupported(pub String);
  
  impl std::fmt::Display for Unsupported {
-@@ -82,13 +82,13 @@ struct Now {
+@@ -86,13 +86,13 @@ struct Now {
  }
  
  pub struct Tray {
@@ -665,13 +722,13 @@ index cf2b061..4a8f93d 100644
      online: std::sync::Arc<AtomicBool>,
      /// What the "Show"/"Hide" item says now: true for "Hide".
      shown: bool,
-@@ -101,14 +101,14 @@ impl Tray {
+@@ -107,14 +107,14 @@ impl Tray {
      /// `wait` (Linux): with no tray yet, keep the icon ready for when there is one, as at
      /// sign-in, where the app can start before the desktop's tray does. Without it that's
      /// `Unsupported`.
 -    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 +    #[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(unused_variables))]
-     pub fn new(icon: &crate::appicon::Variant, wait: bool, wake: impl Fn() + Send + Sync + Clone + 'static) -> anyhow::Result<Self> {
+     pub fn new(icon: &crate::appicon::Variant, wait: bool, wake: impl Fn() + Send + Sync + Clone + 'static, turn: impl Fn(f32) + Send + Sync + 'static) -> anyhow::Result<Self> {
          let size = icon_size();
          let png = icon.rgba(size).ok_or_else(|| anyhow::anyhow!("icon doesn't decode"))?;
          log::debug!("tray icon: {} at {size} px", icon.id);
@@ -683,7 +740,7 @@ index cf2b061..4a8f93d 100644
          {
              use std::sync::mpsc::{RecvTimeoutError, channel};
              // ksni only says when the tray goes and comes back, so it's there until it says not.
-@@ -146,9 +146,9 @@ impl Tray {
+@@ -152,9 +152,9 @@ impl Tray {
      /// Whether there's an icon to bring the window back with. On Linux there isn't while
      /// the desktop has no tray (not started yet, turned off or restarting).
      pub fn visible(&self) -> bool {
@@ -695,7 +752,7 @@ index cf2b061..4a8f93d 100644
          self.online.load(Ordering::Relaxed)
      }
  
-@@ -158,9 +158,9 @@ impl Tray {
+@@ -164,9 +164,9 @@ impl Tray {
              return;
          }
          self.shown = shown;
@@ -707,7 +764,7 @@ index cf2b061..4a8f93d 100644
          let _ = self.changes.send(Box::new(move |t| t.shown = shown));
      }
  
-@@ -172,19 +172,19 @@ impl Tray {
+@@ -178,19 +178,19 @@ impl Tray {
              return;
          }
          self.now = now.clone();
@@ -731,7 +788,7 @@ index cf2b061..4a8f93d 100644
  fn failed(e: ksni::Error, wait: bool) -> anyhow::Error {
      if wait {
          return e.into();
-@@ -195,7 +195,7 @@ fn failed(e: ksni::Error, wait: bool) -> anyhow::Error {
+@@ -201,7 +201,7 @@ fn failed(e: ksni::Error, wait: bool) -> anyhow::Error {
  
  /// The song for a tooltip that may read it as markup. Only one with a "<" is escaped:
  /// KDE shows the rest as plain text, where "&amp;" would stay "&amp;".
@@ -740,7 +797,7 @@ index cf2b061..4a8f93d 100644
  fn tooltip_song(song: &str) -> String {
      if !song.contains('<') {
          return song.to_owned();
-@@ -205,7 +205,7 @@ fn tooltip_song(song: &str) -> String {
+@@ -211,7 +211,7 @@ fn tooltip_song(song: &str) -> String {
  
  /// "Aeri", with the song under it, on Windows and macOS. Windows cuts a tooltip off at
  /// 127 characters (UTF-16 ones), so a long one ends in "…" there instead.
@@ -749,7 +806,7 @@ index cf2b061..4a8f93d 100644
  fn tooltip(song: Option<&str>) -> String {
      let Some(song) = song else { return "Aeri".to_owned() };
      cut(&format!("Aeri\n{song}"), 127, |g| g.encode_utf16().count())
-@@ -319,7 +319,7 @@ fn push(cmd: Cmd, wake: &impl Fn()) {
+@@ -325,7 +325,7 @@ fn push(cmd: Cmd, wake: &impl Fn()) {
      wake();
  }
  
@@ -758,7 +815,7 @@ index cf2b061..4a8f93d 100644
  fn interact(wake: &impl Fn()) {
      INTERACTING.store(true, Ordering::Relaxed);
      wake();
-@@ -340,7 +340,7 @@ pub fn finish_interaction() {
+@@ -346,7 +346,7 @@ pub fn finish_interaction() {
      INTERACTING.store(false, Ordering::Relaxed);
  }
  
@@ -767,7 +824,7 @@ index cf2b061..4a8f93d 100644
  mod desktop {
      use std::sync::Once;
  
-@@ -436,10 +436,10 @@ mod desktop {
+@@ -442,10 +442,10 @@ mod desktop {
      }
  }
  
@@ -780,16 +837,34 @@ index cf2b061..4a8f93d 100644
  struct LinuxTray {
      icon: ksni::Icon,
      png: image::RgbaImage,
-@@ -449,7 +449,7 @@ struct LinuxTray {
-     wake: Box<dyn Fn() + Send + Sync>,
+@@ -458,7 +458,7 @@ struct LinuxTray {
+ }
+ 
+ /// Reads the desktop's scrolls over the icon.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ #[derive(Default)]
+ struct Wheel {
+     /// Whether they are Qt's (see `notches`).
+@@ -467,7 +467,7 @@ struct Wheel {
+     last: Option<(std::time::Instant, std::time::Instant)>,
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ impl Wheel {
+     /// Scrolls closer together than this are a touchpad's: it sends one a frame, and a wheel
+     /// turned by hand is slower.
+@@ -507,7 +507,7 @@ impl Wheel {
+     }
  }
  
 -#[cfg(target_os = "linux")]
 +#[cfg(any(target_os = "linux", target_os = "freebsd"))]
  impl LinuxTray {
-     fn new(png: image::RgbaImage, online: std::sync::Arc<AtomicBool>, wake: impl Fn() + Send + Sync + 'static) -> Self {
-         let (width, height) = png.dimensions();
-@@ -484,7 +484,7 @@ impl LinuxTray {
+     fn new(
+         png: image::RgbaImage,
+@@ -552,7 +552,7 @@ impl LinuxTray {
      }
  }
  
@@ -798,7 +873,7 @@ index cf2b061..4a8f93d 100644
  impl ksni::Tray for LinuxTray {
      fn id(&self) -> String {
          "ytm-rs".to_owned()
-@@ -600,14 +600,14 @@ mod tests {
+@@ -674,14 +674,14 @@ mod tests {
          assert!(emoji.encode_utf16().count() <= 127);
      }
  
@@ -815,7 +890,7 @@ index cf2b061..4a8f93d 100644
      #[test]
      fn the_icon_follows_the_desktops_tray() {
          use ksni::Tray as _;
-@@ -620,7 +620,7 @@ mod tests {
+@@ -694,7 +694,7 @@ mod tests {
          assert!(online.load(Ordering::Relaxed));
      }
  
@@ -824,6 +899,51 @@ index cf2b061..4a8f93d 100644
      #[test]
      fn linux_tooltip_has_the_name_once_and_the_song_as_written() {
          use ksni::Tray as _;
+@@ -707,7 +707,7 @@ mod tests {
+     }
+ 
+     /// What `deltas`, that many ms apart, come to in notches up.
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     fn turned(qt: bool, apart: u64, deltas: &[i32]) -> Vec<f32> {
+         let mut wheel = Wheel { qt, last: None };
+         let start = std::time::Instant::now();
+@@ -715,7 +715,7 @@ mod tests {
+         deltas.iter().enumerate().map(|(i, d)| wheel.notches(*d, at(i))).collect()
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn a_notch_over_the_icon_is_one_whichever_way_the_desktop_counts() {
+         // Waybar and Sway: up is -1, and two notches can come as one.
+@@ -726,7 +726,7 @@ mod tests {
+         assert_eq!(turned(false, 8, &[120, 12]), [1.0, 0.1]);
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn a_light_swipe_over_the_icon_is_a_few_notches_and_a_wheel_keeps_all_of_its() {
+         let sum = |apart, delta| turned(false, apart, &[delta; 20]).iter().sum::<f32>();
+@@ -740,7 +740,7 @@ mod tests {
+         assert_eq!(sum(40, 1), -20.0);
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn a_swipe_down_over_the_icon_counts_though_its_slight_moves_come_as_0() {
+         let sum = |apart, deltas: &[i32]| turned(false, apart, deltas).iter().sum::<f32>();
+@@ -754,7 +754,7 @@ mod tests {
+         assert_eq!(sum(8, &[0; 20]), 0.0);
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     #[test]
+     fn a_notch_over_the_icon_is_a_step_of_the_volume_and_sideways_none() {
+         use ksni::{Orientation, Tray as _};
 diff --git a/src/turnstile.rs b/src/turnstile.rs
 index 9c22889..caf6289 100644
 --- a/src/turnstile.rs
@@ -837,11 +957,24 @@ index 9c22889..caf6289 100644
      if let Some(display) = std::env::var_os("YTM_WAYLAND_DISPLAY") {
          cmd.env("WAYLAND_DISPLAY", display).env("XDG_SESSION_TYPE", "wayland").env("GDK_BACKEND", "wayland");
      }
+diff --git a/src/ui/integrations.rs b/src/ui/integrations.rs
+index 43d43f9..3fc96e2 100644
+--- a/src/ui/integrations.rs
++++ b/src/ui/integrations.rs
+@@ -585,7 +585,7 @@ impl App {
+                 toggle_window(self);
+             }
+         }
+-        #[cfg(target_os = "linux")]
++        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+         crate::tray::VOLUME_STEP.store(self.volume_step, std::sync::atomic::Ordering::Relaxed);
+         let shown = shown(self);
+         // "Pause" while a song is starting too, as the media controls have it.
 diff --git a/src/ui/mod.rs b/src/ui/mod.rs
-index c28e7e9..c452b6a 100644
+index bb24456..d75d418 100644
 --- a/src/ui/mod.rs
 +++ b/src/ui/mod.rs
-@@ -3125,7 +3125,7 @@ impl eframe::App for App {
+@@ -3289,7 +3289,7 @@ impl eframe::App for App {
          let layout = self.mini.layout(&ctx);
          // Only the player bar shows the window's material once the pages are covered.
          crate::backdrop::follow(crate::backdrop::shows() && !self.mini.pill_showing(), light && (np < 1.0 || layout != mini::Layout::Full));
@@ -851,19 +984,19 @@ index c28e7e9..c452b6a 100644
          // The installed fonts arrived: the theme's can be loaded now. Not the first frame,
          // which is applying anyway and adds a texture loader.
 diff --git a/src/ui/pages.rs b/src/ui/pages.rs
-index c3e2bf3..aae5668 100644
+index c3862b0..06a15b0 100644
 --- a/src/ui/pages.rs
 +++ b/src/ui/pages.rs
-@@ -2879,7 +2879,7 @@ fn restart_reasons(app: &App) -> Vec<&'static str> {
+@@ -3095,7 +3095,7 @@ fn restart_reasons(app: &App) -> Vec<&'static str> {
      if app.close_to_tray && crate::wayland_window() {
          why.push(tr!("settings-close-to-tray-restart-desc"));
      }
--    if cfg!(target_os = "linux") && super::titlebar::Choice::load(dir).own_here() != super::titlebar::custom() && std::env::var_os("YTM_NATIVE_TITLEBAR").is_none() {
-+    if cfg!(any(target_os = "linux", target_os = "freebsd")) && super::titlebar::Choice::load(dir).own_here() != super::titlebar::custom() && std::env::var_os("YTM_NATIVE_TITLEBAR").is_none() {
+-    if cfg!(target_os = "linux") && app.titlebar_saved.own_here() != super::titlebar::custom() && std::env::var_os("YTM_NATIVE_TITLEBAR").is_none() {
++    if cfg!(any(target_os = "linux", target_os = "freebsd")) && app.titlebar_saved.own_here() != super::titlebar::custom() && std::env::var_os("YTM_NATIVE_TITLEBAR").is_none() {
          why.push(tr!("settings-title-bar-restart-desc"));
      }
      if app.wgpu_renderer != (renderer::active() == Renderer::Wgpu) {
-@@ -4742,7 +4742,7 @@ fn settings_window(app: &mut App, ui: &mut Ui) {
+@@ -5092,7 +5092,7 @@ fn settings_window(app: &mut App, ui: &mut Ui) {
          }
          divider(ui);
          // On some Linux desktops a click on the icon opens its menu.
@@ -872,16 +1005,16 @@ index c3e2bf3..aae5668 100644
              tr!("settings-close-to-tray-desc-linux")
          } else {
              tr!("settings-close-to-tray-desc")
-@@ -4816,7 +4816,7 @@ fn settings_window(app: &mut App, ui: &mut Ui) {
+@@ -5166,7 +5166,7 @@ fn settings_window(app: &mut App, ui: &mut Ui) {
  /// Settings › Advanced: how the window's drawn, which takes a restart.
  fn settings_advanced(app: &mut App, ui: &mut Ui) {
      settings_section(ui, tr!("settings-advanced"), None, None, |ui| {
 -        if cfg!(target_os = "linux") {
 +        if cfg!(any(target_os = "linux", target_os = "freebsd")) {
              use super::titlebar::Choice;
-             let dir = app.backend.data_dir().to_owned();
-             let saved = Choice::load(&dir);
-@@ -5005,7 +5005,7 @@ fn settings_backdrop(app: &mut App, ui: &mut Ui) {
+             let saved = app.titlebar_saved;
+             setting_row(ui, tr!("settings-title-bar"), Some(tr!("settings-title-bar-desc")), |ui| {
+@@ -5378,7 +5378,7 @@ fn settings_backdrop(app: &mut App, ui: &mut Ui) {
  /// Settings › Appearance › App icon.
  fn settings_app_icon(app: &mut App, ui: &mut Ui) {
      // Linux desktops take the icon from the app's menu entry.
@@ -891,7 +1024,7 @@ index c3e2bf3..aae5668 100644
      } else {
          (tr!("settings-app-icon-note"), " A pinned taskbar icon can take a moment to catch up.")
 diff --git a/src/ui/titlebar.rs b/src/ui/titlebar.rs
-index c704f38..6a70bf8 100644
+index d83dcfe..8b963e6 100644
 --- a/src/ui/titlebar.rs
 +++ b/src/ui/titlebar.rs
 @@ -144,7 +144,7 @@ fn decide(data_dir: &std::path::Path) -> bool {

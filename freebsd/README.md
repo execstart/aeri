@@ -7,7 +7,7 @@ An unofficial FreeBSD 15 amd64 package of [Aeri](https://github.com/grapedjuice/
 As root, with a package from the [releases](../../../releases):
 
 ```sh
-pkg install ./aeri-0.5.1_2.pkg
+pkg install ./aeri-0.5.2.pkg
 ```
 
 FreeBSD 15.1 or newer is required. The package version is Aeri's own, followed by a revision such as `_2` only when the same version had to be rebuilt.
@@ -54,7 +54,7 @@ GitHub turns off a scheduled workflow after 60 days without repository activity.
 
 | Area | Reason |
 |---|---|
-| Platform conditions | Tray, media controls, notifications, sign in and window code were enabled for Linux only |
+| Platform conditions | Tray (with its volume wheel), media controls, notifications, sign in, mini player and window code were enabled for Linux only |
 | Sound | Plays through PipeWire or PulseAudio directly, with ALSA as the fallback |
 | `egui-winit`, `eframe` | The application ID and focus signal were sent on Linux only; KDE needs the ID for the title bar icon |
 | `pulseaudio` | Idle connections to the sound server were never closed |
@@ -62,7 +62,7 @@ GitHub turns off a scheduled workflow after 60 days without repository activity.
 | Moving downloads | `renameat2` is replaced by Aeri's own hard link fallback |
 | `yt-dlp`, NVIDIA detection, fonts | FreeBSD's paths and the Python version of `yt-dlp` |
 
-Not available: Sing (vocal removal), automatic updates and Last.fm scrobbling. Sign in has not been confirmed on FreeBSD.
+Not available: Sing (vocal removal), automatic updates, Last.fm scrobbling, and the mini player's floating and pinning in Hyprland. Sign in has not been confirmed on FreeBSD.
 
 ## License
 
